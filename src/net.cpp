@@ -45,23 +45,51 @@ void handleState() {
 
 bool updatesEnabled() { return strlen(OTA_PASSWORD) > 0; }
 
-// True if the request carries the update password. Otherwise answers it
-// (403 when updates are off, 401 to make the browser ask) and returns false.
-bool updateAllowed() {
+// Five wrong passwords block every further attempt for a minute.
+const uint8_t AUTH_MAX_FAILS = 5;
+const uint32_t AUTH_LOCK_MS = 60000;
+uint8_t authFails = 0;
+bool authLocked = false;
+uint32_t authLockedAtMs = 0;
+
+bool authLockActive() {
+  if (authLocked && millis() - authLockedAtMs >= AUTH_LOCK_MS) authLocked = false;
+  return authLocked;
+}
+
+// Checks the update password of the current request and counts wrong ones.
+// A request without credentials is the browser's first try, not a guess.
+bool passwordOk() {
+  if (!updatesEnabled() || authLockActive()) return false;
+  if (server.authenticate(OTA_USER, OTA_PASSWORD)) {
+    authFails = 0;
+    return true;
+  }
+  if (server.hasHeader("Authorization") && ++authFails >= AUTH_MAX_FAILS) {
+    authFails = 0;
+    authLocked = true;
+    authLockedAtMs = millis();
+  }
+  return false;
+}
+
+// Answers a request that passwordOk() turned down.
+void sendRefusal() {
   if (!updatesEnabled()) {
     server.send(403, "text/plain",
-                "Updates over Wi-Fi are off. Flash over USB with install.sh to set a password.");
-    return false;
-  }
-  if (!server.authenticate(OTA_USER, OTA_PASSWORD)) {
+                "Updates over Wi-Fi are off. Flash over USB with the installer script to set a password.");
+  } else if (authLockActive()) {
+    server.send(429, "text/plain", "Too many wrong passwords. Wait a minute.");
+  } else {
     server.requestAuthentication(BASIC_AUTH, "Slotcar Monitor update");
-    return false;
   }
-  return true;
 }
 
 void handleUpdatePage() {
-  if (!updateAllowed()) return;
+  if (!passwordOk()) {
+    sendRefusal();
+    return;
+  }
   String page = FPSTR(UPDATE_PAGE);
   page.replace("%VERSION%", FW_VERSION);
   server.send(200, "text/html", page);
@@ -70,8 +98,15 @@ void handleUpdatePage() {
 bool uploadAccepted = false;
 
 void handleUpdateDone() {
-  if (!updateAllowed()) return;
-  bool ok = uploadAccepted && !Update.hasError();
+  // The password was checked when the upload started. Do not check again,
+  // or one wrong upload would count as two wrong passwords.
+  bool accepted = uploadAccepted;
+  uploadAccepted = false;
+  if (!accepted) {
+    sendRefusal();
+    return;
+  }
+  bool ok = !Update.hasError();
   server.sendHeader("Connection", "close");
   server.send(ok ? 200 : 500, "text/plain", ok ? "OK" : Update.errorString());
   if (ok) {
@@ -85,7 +120,7 @@ void handleUpdateData() {
   if (up.status == UPLOAD_FILE_START) {
     // The request headers are complete here, so check the password before
     // anything touches the flash.
-    uploadAccepted = updatesEnabled() && server.authenticate(OTA_USER, OTA_PASSWORD);
+    uploadAccepted = passwordOk();
     if (uploadAccepted) Update.begin(UPDATE_SIZE_UNKNOWN);
   } else if (!uploadAccepted) {
     return;

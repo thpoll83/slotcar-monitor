@@ -23,19 +23,19 @@ if not exist .venv\Scripts\pio.exe (
   .venv\Scripts\python -m pip install --quiet --upgrade pip platformio || exit /b 1
 )
 
-if exist ota_password.txt goto havepw
+.venv\Scripts\python tools\ask_password.py --check && goto havepw
 echo.
 echo Choose a password for firmware updates over Wi-Fi.
-echo 8 to 32 characters from A-Z a-z 0-9 . _ -   (you can read it later in ota_password.txt)
+echo 8 to 32 characters from A-Z a-z 0-9 . _ -   Press Enter alone to get a random one.
+echo It is stored readable in ota_password.txt, so you can look it up later.
 :askpw
 set "PW="
 set /p "PW=Update password: "
-.venv\Scripts\python -c "import os,re,sys; p=os.environ.get('PW',''); ok=re.fullmatch(r'[A-Za-z0-9._-]{8,32}',p); ok and open('ota_password.txt','w').write(p+'\n'); sys.exit(0 if ok else 1)"
+.venv\Scripts\python tools\ask_password.py
 if errorlevel 1 (
   echo Not accepted. Use 8 to 32 characters from A-Z a-z 0-9 . _ -
   goto askpw
 )
-echo Saved in ota_password.txt.
 :havepw
 
 set PORT=

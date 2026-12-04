@@ -255,7 +255,8 @@ stay on the board.
 The board accepts new firmware over Wi-Fi only with the update password.
 
 - The installer asks for it on the first run and stores it in
-  `ota_password.txt` in the project folder. Git ignores that file. Open it to
+  `ota_password.txt` in the project folder. Press Enter alone at the prompt to
+  get a random 16-character password. Git ignores that file. Open it to
   read the password again.
 - The build compiles the password into the firmware.
 - `./install.sh --ota` and `pio run -e ota -t upload` read it from the file.
@@ -264,6 +265,9 @@ The board accepts new firmware over Wi-Fi only with the update password.
 - To change it, run `./install.sh --password` with the board on USB (Windows:
   delete `ota_password.txt` and run `install.bat`). An update over Wi-Fi cannot
   change it, because the board still checks the old password.
+- If the flash fails during a change, `install.sh` puts the old password back
+  into the file, because the board still has it.
+- Five wrong passwords block every attempt for one minute.
 - A build without `ota_password.txt` accepts no updates over Wi-Fi at all.
   `/update` then answers "Updates over Wi-Fi are off".
 

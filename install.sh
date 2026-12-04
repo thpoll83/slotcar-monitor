@@ -17,10 +17,11 @@ cd "$(dirname "$0")"
 ENV_NAME=esp32s3
 TARGET=(-t upload)
 PORT=()
+NEW_PW=0
 case "${1:-}" in
   --build-only) TARGET=() ;;
   --ota) ENV_NAME=ota ;;
-  --password) rm -f ota_password.txt ;;
+  --password) NEW_PW=1 ;;
   -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   "") ;;
   *) PORT=(--upload-port "$1") ;;
@@ -41,24 +42,41 @@ if [ ! -x .venv/bin/pio ]; then
   .venv/bin/python -m pip install --quiet --upgrade pip platformio
 fi
 
-if [ ! -s ota_password.txt ]; then
+pw_valid() {
+  [ -f ota_password.txt ] && [ "$(wc -l < ota_password.txt)" -le 1 ] &&
+    grep -Eqx '[A-Za-z0-9._-]{8,32}' ota_password.txt
+}
+
+rm -f ota_password.txt.old
+if [ "$NEW_PW" = 1 ] && [ ! -t 0 ]; then
+  echo "--password needs a terminal to ask for the new password. Nothing changed." >&2
+  exit 1
+fi
+if [ "$NEW_PW" = 1 ] || ! pw_valid; then
   if [ "$ENV_NAME" = ota ]; then
-    echo "ota_password.txt is missing. Flash once over USB first: ./install.sh" >&2
+    echo "ota_password.txt is missing or not valid. Flash once over USB first: ./install.sh" >&2
     exit 1
   elif [ -t 0 ]; then
     echo
     echo "Choose a password for firmware updates over Wi-Fi."
-    echo "8 to 32 characters from A-Z a-z 0-9 . _ -   (you can read it later in ota_password.txt)"
+    echo "8 to 32 characters from A-Z a-z 0-9 . _ -   Press Enter alone to get a random one."
+    echo "It is stored readable in ota_password.txt, so you can look it up later."
     while :; do
       printf "Update password: "
       IFS= read -r PW
-      if printf '%s' "$PW" | grep -Eq '^[A-Za-z0-9._-]{8,32}$'; then break; fi
+      if [ -z "$PW" ]; then
+        PW=$("$PY" -c 'import secrets, string; print("".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(16)))')
+        echo "Random password: $PW"
+      fi
+      if printf '%s\n' "$PW" | grep -Eqx '[A-Za-z0-9._-]{8,32}'; then break; fi
       echo "Not accepted. Use 8 to 32 characters from A-Z a-z 0-9 . _ -"
     done
+    # Keep the old password until the board runs the firmware with the new one.
+    if pw_valid; then cp -p ota_password.txt ota_password.txt.old; fi
     (umask 077; printf '%s\n' "$PW" > ota_password.txt)
     echo "Saved in ota_password.txt."
   else
-    echo "No ota_password.txt and no terminal to ask: this build accepts no updates over Wi-Fi."
+    echo "No valid ota_password.txt and no terminal to ask: this build accepts no updates over Wi-Fi."
   fi
 fi
 
@@ -73,7 +91,20 @@ fi
 echo "The first build downloads the ESP32 toolchain (about 1 GB) and takes several minutes."
 if .venv/bin/pio run -e "$ENV_NAME" "${TARGET[@]}" "${PORT[@]}"; then
   [ ${#TARGET[@]} -gt 0 ] && echo "Done. The board restarts and shows the home screen."
+  if [ ${#TARGET[@]} -gt 0 ]; then
+    rm -f ota_password.txt.old
+  elif [ -f ota_password.txt.old ]; then
+    # Built but not flashed: the board still has the old password.
+    mv ota_password.txt ota_password.txt.new
+    mv ota_password.txt.old ota_password.txt
+    echo "Not flashed, so ota_password.txt keeps the old password. The new one is in ota_password.txt.new."
+  fi
   exit 0
+fi
+
+if [ -f ota_password.txt.old ]; then
+  mv ota_password.txt.old ota_password.txt
+  echo "The board still has the old update password. ota_password.txt holds it again." >&2
 fi
 
 cat >&2 <<'MSG'
