@@ -140,7 +140,9 @@ git clone https://github.com/thpoll83/slotcar-monitor.git
 cd slotcar-monitor
 ```
 
-Without Git: on the GitHub page choose Code → Download ZIP and unpack it.
+Without Git: on the GitHub page choose Code → Download ZIP and unpack it. The
+folder is then named after the branch, for example `slotcar-monitor-main`.
+Change into that folder instead.
 
 ### 3. Run the installer
 
@@ -153,16 +155,16 @@ Linux and macOS:
 ```
 
 Windows: double-click `install.bat`. To see the output after it ends, open a
-terminal in the folder and type `install.bat` there.
+terminal in the folder and type `.\install.bat` there.
 
 The script does four things:
 
 1. It looks for Python 3 and stops with a hint if Python is missing.
 2. It creates the folder `.venv` in the project and installs PlatformIO there.
    Nothing goes into the system. Delete `.venv` to remove it again.
-3. It builds the firmware. The first build downloads the ESP32 compiler and the
-   libraries (about 1 GB, into `~/.platformio`) and takes 5 to 10 minutes.
-   Later builds take under a minute.
+3. It builds the firmware. The first build downloads the ESP32 compiler (about
+   1 GB, into `~/.platformio`) and the libraries (into `.pio/libdeps` in the
+   project) and takes 5 to 10 minutes. Later builds take under a minute.
 4. It finds the board's serial port, writes the firmware (about 1.3 MB, 20
    seconds) and restarts the board.
 
@@ -172,7 +174,7 @@ Options:
 |---|---|
 | `./install.sh` | build and flash over USB, port found automatically |
 | `./install.sh /dev/ttyACM0` | use this port (macOS: `/dev/cu.usbmodem...`) |
-| `install.bat COM5` | the same on Windows |
+| `.\install.bat COM5` | the same on Windows |
 | `./install.sh --ota` | flash over Wi-Fi to `slotcar.local`, no cable |
 | `./install.sh --build-only` | build without flashing |
 
@@ -235,17 +237,24 @@ see [Screens and flow](#screens-and-flow).
 
 ### Later updates
 
-Get the new code with `git pull`, then use one of these. All settings, drivers
-and records stay on the board.
+Get the new code with `git pull`. If you used the ZIP download, download and
+unpack the ZIP again. Then use one of these. All settings, drivers and records
+stay on the board.
 
 - USB: run the installer again.
 - Wi-Fi from the PC: `./install.sh --ota` (or `pio run -e ota -t upload`).
-- Wi-Fi from a browser: open `http://slotcar.local/update` and upload
+- Wi-Fi from a browser: build first with `./install.sh --build-only` (or
+  `pio run`). Then open `http://slotcar.local/update` and upload
   `.pio/build/esp32s3/firmware.bin`.
 
 Updates over Wi-Fi need no password at the moment. Anyone in the same network
-can upload firmware. See `OTA_PASSWORD` and `NET_AP_PASSWORD` in
-`include/board_config.h`.
+can upload firmware. Two settings in `include/board_config.h` narrow this, but
+neither closes it:
+
+- `OTA_PASSWORD` protects the update from the PC (`--ota`). It does not protect
+  the browser page `/update`.
+- `NET_AP_PASSWORD` puts a password on the board's own network
+  `SlotcarMonitor`. It does not protect the board inside the home network.
 
 ## Screens and flow
 

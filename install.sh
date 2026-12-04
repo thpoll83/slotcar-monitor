@@ -22,8 +22,8 @@ case "${1:-}" in
 esac
 
 PY=$(command -v python3 || command -v python || true)
-if [ -z "$PY" ]; then
-  echo "Python 3 is missing. Install it from https://www.python.org/downloads/ and run this script again." >&2
+if [ -z "$PY" ] || ! "$PY" -c 'import sys; sys.exit(sys.version_info < (3, 8))' 2>/dev/null; then
+  echo "Python 3.8 or newer is missing. Install it from https://www.python.org/downloads/ and run this script again." >&2
   exit 1
 fi
 
