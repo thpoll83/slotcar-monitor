@@ -9,7 +9,8 @@ counts the pieces and writes a drawing to docs/tracks/.
 
 Sizes from Carrera's product pages: track width 114 mm, straights 342 and
 114 mm, curve 1 centre radius 171 mm, curve 2 centre radius 285 mm,
-junction 342 x 342 mm, double and single lane changes 456 mm.
+junction 342 mm long with a crossing through its middle third, double and
+single lane changes 456 mm.
 Unit below: 1 u = 114 mm.
 """
 import math
@@ -26,21 +27,27 @@ PIECES = {
     "D": ("DIGITAL 143 double lane change, 456 mm", "s", 4),
     "WL": ("DIGITAL 143 lane change left, 456 mm", "s", 4),
     "WR": ("DIGITAL 143 lane change right, 456 mm", "s", 4),
-    "X": ("Junction, 342 mm", "s", 3),
+    "X": ("Junction, 342 mm", "s", 3),      # along the piece
+    "Xc": ("Junction, 342 mm", "s", 1),     # across the same piece, through its middle third
     "L": ("Curve 1/90", "c", 1.5), "R": ("Curve 1/90", "c", 1.5),
     "l": ("Curve 1/45", "c", 1.5), "r": ("Curve 1/45", "c", 1.5),          # two 45 degree pieces per corner
     "L2": ("Curve 2/45", "c", 2.5), "R2": ("Curve 2/45", "c", 2.5),        # two pieces per corner
     "B2L": ("Banked curve 2/45", "c", 2.5), "B2R": ("Banked curve 2/45", "c", 2.5),
+    "L3": ("Curve 3/45", "c", 3.5), "R3": ("Curve 3/45", "c", 3.5),        # two pieces per corner
 }
-PER_CORNER = {"l": 2, "r": 2, "L2": 2, "R2": 2, "B2L": 2, "B2R": 2}
-COLORS = {"T": "#d6221a", "D": "#e08a00", "WL": "#e0b000", "WR": "#e0b000", "X": "#7a4fd0", "l": "#3d444c", "r": "#3d444c",
-          "L2": "#1f6fb5", "R2": "#1f6fb5", "B2L": "#1a9a8a", "B2R": "#1a9a8a"}
+PER_CORNER = {"l": 2, "r": 2, "L2": 2, "R2": 2, "B2L": 2, "B2R": 2, "L3": 2, "R3": 2}
+COLORS = {"T": "#d6221a", "D": "#e08a00", "WL": "#e0b000", "WR": "#e0b000", "X": "#7a4fd0", "Xc": "#7a4fd0", "l": "#3d444c", "r": "#3d444c",
+          "L2": "#1f6fb5", "R2": "#1f6fb5", "B2L": "#1a9a8a", "B2R": "#1a9a8a", "L3": "#b5327a", "R3": "#b5327a"}
 DIRS = [(1, 0), (0, 1), (-1, 0), (0, -1)]  # E N W S
+
+# Driving rules, from the owner's experience and the guides linked in docs/tracks.md
+LANE_CHANGE_GAP = 3        # u of straight between any curve and a lane change, on both sides
+MAX_RUN_INTO_CURVE_1 = 14  # u: a longer straight must end in curve 2
 
 OWNED = {"Standard straight, 342 mm": 40, "1/3 straight, 114 mm": 14, "Start piece on the Control Unit, 114 mm": 2,
          "Curve 1/90": 24, "Curve 1/45": 8, "Curve 2/45": 4, "Banked curve 2/45": 4,
          "DIGITAL 143 double lane change, 456 mm": 2, "DIGITAL 143 lane change left, 456 mm": 3,
-         "DIGITAL 143 lane change right, 456 mm": 3, "Junction, 342 mm": 2}
+         "DIGITAL 143 lane change right, 456 mm": 3, "Junction, 342 mm": 2, "Curve 3/45": 0}
 
 
 def walk(codes, start=(0.0, 0.5), heading=0):
@@ -56,7 +63,7 @@ def walk(codes, start=(0.0, 0.5), heading=0):
             segs.append((c, "s", (x, y, nx, ny)))
             x, y = nx, ny
         else:
-            left = c in ("L", "l", "L2", "B2L")
+            left = c in ("L", "l", "L2", "B2L", "L3")
             nh = (h + (1 if left else -1)) % 4
             sx, sy = DIRS[(h + 1) % 4] if left else DIRS[(h - 1) % 4]
             cx, cy = x + sx * size, y + sy * size
@@ -119,6 +126,26 @@ def check(name, tracks, area_mm, housing):
         for nb in (codes[i - 1], codes[(i + 1) % len(codes)]):
             if PIECES[nb][1] != "s":
                 sys.exit(f"{name}: track {ti} has a curve next to the start piece. The housing needs a straight on both sides.")
+    longest = 0
+    for ti, (codes, _, _, _) in enumerate(tracks):
+        n = len(codes)
+        first = next(i for i, c in enumerate(codes) if PIECES[c][1] == "c")
+        order = [codes[(first + 1 + k) % n] for k in range(n)]  # starts after a curve, ends with that curve
+        run = []
+        for c in order:
+            if PIECES[c][1] == "s":
+                run.append(c)
+                continue
+            total = sum(PIECES[r][2] for r in run)
+            longest = max(longest, total)
+            if total > MAX_RUN_INTO_CURVE_1 and PIECES[c][2] < 2:
+                sys.exit(f"{name}: track {ti}: a straight of {total * U:.0f} mm ends in a curve 1. Use curve 2 there or shorten it.")
+            pos = 0
+            for r in run:
+                if r in ("D", "WL", "WR") and (pos < LANE_CHANGE_GAP or total - pos - PIECES[r][2] < LANE_CHANGE_GAP):
+                    sys.exit(f"{name}: track {ti}: lane change {r} is closer than {LANE_CHANGE_GAP * U:.0f} mm to a curve.")
+                pos += PIECES[r][2]
+            run = []
     for ti, (codes, start, heading, mirror) in enumerate(tracks):
         segs, end, h = walk(codes, start, heading)
         if abs(end[0] - start[0]) > 1e-6 or abs(end[1] - start[1]) > 1e-6 or h != heading:
@@ -129,16 +156,21 @@ def check(name, tracks, area_mm, housing):
         for i, (x, y, d, c) in enumerate(pts):
             for (x2, y2, d2, c2) in pts[i + 1:]:
                 gap = min(abs(d - d2), length - abs(d - d2))
-                if gap > 4 and math.hypot(x - x2, y - y2) < 0.99 and not (c == "X" and c2 == "X"):
+                if gap > 4 and math.hypot(x - x2, y - y2) < 0.99 and c not in ("X", "Xc") and c2 not in ("X", "Xc"):
                     sys.exit(f"{name}: track {ti} overlaps itself near ({x:.1f}, {y:.1f})")
         sign = -1 if mirror else 1
         all_pts.append([(x, sign * y) for x, y, _, _ in pts])
         for c in codes:
+            if c == "Xc":
+                continue  # the same junction piece as its "X"
+            if mirror and c in ("WL", "WR"):
+                c = "WR" if c == "WL" else "WL"  # a mirrored left lane change is a right one
             label = PIECES[c][0]
             counts[label] = counts.get(label, 0) + PER_CORNER.get(c, 1)
-    for label in list(counts):
-        if label.startswith("Junction"):
-            counts[label] //= 2  # each junction is driven over twice per lap
+        # every junction is driven along (X) and across (Xc), and both ways meet in its centre
+        mids = {k: sorted((round((d[0] + d[2]) / 2, 3), round((d[1] + d[3]) / 2, 3)) for c, _, d in segs if c == k) for k in ("X", "Xc")}
+        if mids["X"] != mids["Xc"]:
+            sys.exit(f"{name}: track {ti}: junction centres do not match: {mids}")
     # different tracks must not touch each other
     for a in range(len(all_pts)):
         for b in range(a + 1, len(all_pts)):
@@ -162,7 +194,7 @@ def check(name, tracks, area_mm, housing):
     d = (max(ys) - min(ys) + 1) * U
     if w > area_mm[0] + 1 or d > area_mm[1] + 1:
         sys.exit(f"{name}: needs {w:.0f} x {d:.0f} mm, area is {area_mm[0]} x {area_mm[1]} mm")
-    return {"size": (w, d), "lengths": lengths, "counts": counts, "box": (min(xs), min(ys), max(xs), max(ys)), "housing": hp}
+    return {"size": (w, d), "longest": longest * U, "lengths": lengths, "counts": counts, "box": (min(xs), min(ys), max(xs), max(ys)), "housing": hp}
 
 
 def svg(name, tracks, rep, path):
@@ -227,42 +259,63 @@ def rep_codes(*parts):
 
 
 def twin(codes):
-    """Two mirrored 2-lane tracks. The start pieces lie side by side on the mirror line."""
-    return [(codes, (0.0, 0.5), 0, False), (codes, (0.0, 0.5), 0, True)]
+    """Two mirrored 2-lane tracks. The start pieces lie side by side on the mirror line.
+    The second track uses the banked curve 2 where the first uses the flat one."""
+    banked = [{"L2": "B2L", "R2": "B2R"}.get(c, c) for c in codes]
+    return [(codes, (0.0, 0.5), 0, False), (banked, (0.0, 0.5), 0, True)]
 
 
 AREA = (5000, 2500)
 LAYOUTS = []
 
-# 1. Twin speedway: two mirrored ovals, 4 lanes side by side on the start straight.
+# 1. Twin speedway: long start straight into a wide 180, back straight split by a kink.
+speedway = rep_codes("s", "T", ("S", 4), "D", "S", "S", "L2", "L2", "S", "WL", "S", "R", "L", "S", "WR", "S", "s", "L", "S", "s", "s", "L")
 LAYOUTS.append(("1-twin-speedway", "Twin speedway",
-                "Two mirrored ovals. All four lanes run side by side down the start straight. Both ovals have the same lap length.",
-                twin(rep_codes("s", "T", ("S", 9), "L", "L", "s", "s", ("S", 9), "L", "L")), (0, "L")))
+                "Two mirrored tracks. All four lanes run side by side down a 2.7 m start straight into a wide curve 2 bend, flat on one track and banked on the other. A kink splits the way back into two short straights, each with a single lane change.",
+                twin(speedway), (0, "L")))
 
-# 2. Twin grand prix: two mirrored tracks with four rows each.
-gp = rep_codes("s", "T", ("S", 5), "D", "L", "L", ("S", 4), "r", "r", ("S", 3), "L", "L", ("S", 3), "WL", "WR", "s", "L", ("S", 2), "L")
+# 2. Twin grand prix: longer main straight, kink and a four-corner section before the start.
+gp = rep_codes("s", "T", ("S", 5), "D", "S", "S", "L2", "L2", "S", "WL", "S", "R", "L", "S", "WR", "S", "L", "s", "R", "s", "L", "s", "L")
 LAYOUTS.append(("2-twin-grand-prix", "Twin grand prix",
-                "Two mirrored tracks with hairpins. Each has a double lane change after the start and two single lane changes on the back straight.", twin(gp), (0, "L")))
+                "Like the speedway, with a 3.1 m main straight and a tight four-corner section before the start. The short straights inside that section let the car settle between the corners.", twin(gp), (0, "L")))
 
 # 3. Twin figure eight: each track crosses itself on a junction. No bridge needed.
-f8 = rep_codes("s", "T", ("S", 4), "R", "R", "s", "s", ("S", 4), "X", ("S", 4), "L", "S", "L", ("S", 4), "L", "S", "X", "R")
+f8 = rep_codes("s", "T", "S", "S", "R", "R", "S", "D", "s", "X", "S", "WR", "S", "L2", "L2", "S", "WL", "S", "L", "S", "Xc", "s", "R")
+f8b = [{"L2": "B2L"}.get(c, c) for c in f8]
 LAYOUTS.append(("3-twin-figure-eight", "Twin figure eight",
-                "Each track crosses itself on a junction, so cars can meet at the crossing. No bridge needed.",
-                [(f8, (0.0, 0.5), 2, False), (f8, (0.0, 0.5), 2, True)], (0, "R")))
+                "Each track crosses itself on a junction, so left and right turns even out and no bridge is needed. Cars can collide on the crossing. The guides advise against junctions for that reason, so build this one for fun, not for a championship. The 2.4 m straight through the junction ends in a wide curve 2 bend.",
+                [(f8, (0.0, 0.5), 2, False), (f8b, (0.0, 0.5), 2, True)], (0, "R")))
 
-# 4. Four-lane oval: curve 1 inside, curve 2 outside, one end banked.
-inner = rep_codes("s", "T", ("S", 8), "L", "L", "s", "s", ("S", 8), "L", "L")
-outer = rep_codes("s", "T", ("S", 8), "B2L", "B2L", "s", "s", ("S", 8), "L2", "L2")
+# 4. Four-lane oval: curve 1 inside, curve 2 outside, one end banked. Short straights, for beginners.
+inner = rep_codes("s", "T", "S", "D", "S", "L", "L", "s", "S", "WL", "S", "s", "L", "L")
+outer = rep_codes("s", "T", "S", "D", "S", "B2L", "B2L", "s", "S", "WL", "S", "s", "L2", "L2")
 LAYOUTS.append(("4-four-lane-oval", "Four-lane oval",
-                "A true 4-lane oval. The inner track uses curve 1, the outer track curve 2 with one banked end. The outer lap is 716 mm longer.",
+                "A small true 4-lane oval for beginners. The straights are 1.4 m, short enough for the tight curve 1 of the inner track. The outer track uses curve 2 with one banked end. The outer lap is 716 mm longer, so swap tracks between heats.",
                 [(inner, (0.0, 1.5), 0, False), (outer, (0.0, 0.5), 0, False)], (1, "R")))
 
 # 5. One long 2-lane track for all cars (DIGITAL: up to 6 cars share two lanes).
-long2 = rep_codes("s", "T", ("S", 5), "D", "L", "L", ("S", 5), "s", "r", "r", ("S", 5), "s", "B2L", "B2L", ("S", 5), "s", "R", "R",
-                  ("S", 5), "s", "L2", "L2", ("S", 5), "D", "s", "s", "l", ("S", 5), "s", "L")
+long2 = rep_codes("s", "T", "S", "S", "D", ("S", 3), "B2L", "B2L", "S", "WL", "S", "S", "s", "R", "R", "S", "WR", "S", "L", "L",
+                  "S", "WL", "S", "R", "R", "S", "WR", "S", "S", "s", "L", "L", "S", "S", "D", ("S", 3), "s", "s", "L2", ("S", 4), "L2")
 LAYOUTS.append(("5-long-two-lane", "Long two-lane track",
-                "One track for all cars, using one start piece. Six rows, a banked 180 degree bend and both double lane changes.",
+                "One track for all cars, using one start piece. Six rows. The two 2.4 m straights end in curve 2, one of them in the banked 180 degree bend. The four short rows between them end in hairpins and carry one single lane change each.",
                 [(long2, (0.0, 0.5), 0, False)], (0, "L")))
+
+
+# 6. Needs 8 more curve 2/45: wide bends at both ends of both tracks.
+wide = rep_codes("s", "T", ("S", 5), "D", "S", "S", "L2", "L2", "S", "S", "WL", "S", "S", "WR", "S", "S", "s", "L2", "L2")
+wide_b = list(wide)
+wide_b[wide_b.index("L2")] = "B2L"
+wide_b[wide_b.index("L2")] = "B2L"
+LAYOUTS.append(("6-twin-wide-oval", "Twin wide oval (needs 8 more curve 2/45)",
+                "To buy: 8 x curve 2/45 (20061617). Two mirrored ovals with curve 2 at both ends, so both 3.1 m straights end in a wide bend. One bend of the second track is banked. Fast and easy to drive, with all four lanes side by side on the start straight.",
+                [(wide, (0.0, 0.5), 0, False), (wide_b, (0.0, 0.5), 0, True)], (0, "L")))
+
+# 7. Needs 4 more curve 2/45 and 8 curve 3/45: all four lanes side by side for the whole lap.
+in4 = rep_codes("s", "T", ("S", 5), "D", "S", "S", "L2", "L2", "S", "S", "WL", "S", "S", "WR", "S", "S", "s", "L2", "L2")
+out4 = [{"L2": "L3"}.get(c, c) for c in in4]
+LAYOUTS.append(("7-wide-four-lane-oval", "Wide four-lane oval (needs 4 more curve 2/45 and 8 curve 3/45)",
+                "To buy: 4 x curve 2/45 (20061617) and 8 x curve 3/45 (20061645). All four lanes run side by side for the whole lap, like a club track. The inner track uses curve 2, the outer track curve 3. The outer lap is 716 mm longer, so swap tracks between heats. Check the angle printed under the curve 3 pieces first: Carrera's page says 30 degrees in one place, and then the bends need 12 pieces.",
+                [(in4, (0.0, 1.5), 0, False), (out4, (0.0, 0.5), 0, False)], (1, "R")))
 
 
 HEADER = """# Track ideas
@@ -277,7 +330,7 @@ script to change it.
 
 Colours in the drawings: red = start piece with driving direction, orange =
 double lane change, yellow = single lane change, violet = junction, blue =
-curve 2, green = banked curve 2, grey = a 90 degree bend made of two curve
+curve 2, green = banked curve 2, pink = curve 3, grey = a 90 degree bend made of two curve
 1/45 pieces, black = standard pieces. White marks show the piece joints.
 
 Every layout has at least a 1/3 straight before and after the start piece.
@@ -289,19 +342,59 @@ other.
 
 Checked sizes: straights 342 and 114 mm, curve 1 and curve 2, double lane
 change 456 mm (Carrera's product pages), single lane change 456 mm (dealer
-listing for 42003). Assumed, please check before building:
+listing for 42003). The junction is a 342 mm straight. The crossing track
+plugs into its long sides at the middle third, so the way across is 114 mm. Assumed, please check before building:
 
 - The start piece on the Control Unit is 114 mm long.
 - The Control Unit housing (grey box "CU" in the drawings) lies beside the
   start piece, 342 mm along the track and about 175 mm deep. The script keeps
   171 mm beside the track clear for it.
-- The junction is a cross of 342 x 342 mm with each arm 114 mm wide.
 
 Not used, because their sizes are not confirmed: lane change section 20061609,
 loopings, single-lane pieces, supports and bridges. All layouts are flat.
 
 Any standard straight plus a 1/3 straight on the same run can be swapped for a
-lane change (456 mm), and the other way round.
+lane change (456 mm), and the other way round, as long as rule 2 below holds.
+
+## Rules the script enforces
+
+1. At least a 1/3 straight before and after the start piece.
+2. At least one standard straight (342 mm) between any curve and a lane
+   change, on both sides. A car that still slides out of a corner does not
+   switch cleanly, and a car that has just switched is not ready to turn.
+3. A straight longer than 1.6 m never ends in curve 1. Long straights end in
+   curve 2 or curve 3. Curve 1 has an inner lane radius of about 14 cm, which
+   is too tight to brake for from full speed.
+
+## What else makes a good track
+
+Collected from two guides: Chris Frost's
+[track design article](https://slotcarracing.org.uk/trackbuild/track1.htm) for
+the British Slot Car Racing Association and the
+[Slot Racer manual](https://slotracer.online/manual/track.php).
+
+- One long straight where the cars reach full speed. Straights under about
+  1.2 m blur into the corners on both ends. A short straight is useful inside
+  an S-bend, where it lets the car settle.
+- Mix corner radii, corner angles and straight lengths. A lap of equal
+  corners is boring.
+- Equal lap length for all lanes. A true figure eight evens the lanes out. A
+  loop inside a loop makes the difference bigger. The twin layouts here give
+  both tracks the same lap.
+- Cars come off at the corner entry (braking too late) and at the corner exit
+  (full power too early), then slide on along the next straight. Keep those
+  places free and within reach.
+- Nobody reaches further than about 1.2 m. Every layout here is at most
+  205 cm deep, so each spot is within 103 cm of a long side.
+- Stand where you see every corner. You do not need to see the car on the
+  parts you drive at full power.
+- Bridges go over a straight, away from corners, and not over a braking
+  point. The track under a bridge should be a plain straight.
+- On digital track, avoid junctions and squeezes. More cars share a lane, so
+  every extra crash site costs more. The figure eight breaks this rule on
+  purpose.
+- Put the lane change near the end of a straight, where the cars slow down
+  anyway.
 
 """
 
@@ -315,7 +408,7 @@ def main():
         svg(title, tracks, rep, os.path.join(root, slug + ".svg"))
         laps = " and ".join(f"{l / 1000:.2f} m" for l in sorted(set(round(l) for l in rep["lengths"])))
         md.append(f"## {title}\n\n{text}\n\n![{title}](tracks/{slug}.svg)\n")
-        md.append(f"Footprint {rep['size'][0] / 10:.0f} x {rep['size'][1] / 10:.0f} cm. Lap length {laps}.\n")
+        md.append(f"Footprint {rep['size'][0] / 10:.0f} x {rep['size'][1] / 10:.0f} cm. Lap length {laps}. Longest straight {rep['longest'] / 1000:.2f} m.\n")
         md.append("| Piece | Needed | You have |\n|---|---:|---:|")
         for label in OWNED:
             if label in rep["counts"]:
