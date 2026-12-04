@@ -1,0 +1,151 @@
+#include "net.h"
+
+#include <ArduinoOTA.h>
+#include <ESPmDNS.h>
+#include <Update.h>
+#include <WebServer.h>
+#include <WiFi.h>
+
+#include "app.h"
+#include "board_config.h"
+#include "version.h"
+#include "web_page.h"
+
+namespace {
+
+WebServer server(80);
+bool servicesUp = false;
+bool apActive = false;
+bool staWanted = false;
+uint32_t staSinceMs = 0;
+const uint32_t STA_GRACE_MS = 20000;
+
+void startAp() {
+  if (apActive) return;
+  WiFi.mode(staWanted ? WIFI_AP_STA : WIFI_AP);
+  const char* pass = NET_AP_PASSWORD;
+  WiFi.softAP(NET_AP_SSID, strlen(pass) >= 8 ? pass : nullptr);
+  apActive = true;
+}
+
+void stopAp() {
+  if (!apActive) return;
+  WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_STA);
+  apActive = false;
+}
+
+void handleState() {
+  static char json[3072];
+  size_t n = appStateJson(json, sizeof json);
+  server.sendHeader("Cache-Control", "no-store");
+  server.send_P(200, "application/json", json, n);
+}
+
+void handleUpdatePage() {
+  String page = FPSTR(UPDATE_PAGE);
+  page.replace("%VERSION%", FW_VERSION);
+  server.send(200, "text/html", page);
+}
+
+void handleUpdateDone() {
+  bool ok = !Update.hasError();
+  server.sendHeader("Connection", "close");
+  server.send(ok ? 200 : 500, "text/plain", ok ? "OK" : Update.errorString());
+  if (ok) {
+    delay(300);
+    ESP.restart();
+  }
+}
+
+void handleUpdateData() {
+  HTTPUpload& up = server.upload();
+  if (up.status == UPLOAD_FILE_START) {
+    Update.begin(UPDATE_SIZE_UNKNOWN);
+  } else if (up.status == UPLOAD_FILE_WRITE) {
+    Update.write(up.buf, up.currentSize);
+  } else if (up.status == UPLOAD_FILE_END) {
+    Update.end(true);
+  } else if (up.status == UPLOAD_FILE_ABORTED) {
+    Update.abort();
+  }
+}
+
+void startServices() {
+  if (servicesUp) return;
+  servicesUp = true;
+  server.on("/", HTTP_GET, []() { server.send_P(200, "text/html", WEB_PAGE); });
+  server.on("/api/state", HTTP_GET, handleState);
+  server.on("/update", HTTP_GET, handleUpdatePage);
+  server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateData);
+  server.onNotFound([]() { server.send(404, "text/plain", "not found"); });
+  server.begin();
+
+  ArduinoOTA.setHostname(NET_HOSTNAME);  // also starts mDNS: http://slotcar.local
+  if (strlen(OTA_PASSWORD) > 0) ArduinoOTA.setPassword(OTA_PASSWORD);
+  ArduinoOTA.begin();
+  MDNS.addService("http", "tcp", 80);
+}
+
+}  // namespace
+
+void netApply(const Config& cfg) {
+  staWanted = cfg.wifiSsid[0] != 0;
+  if (staWanted) {
+    WiFi.mode(apActive ? WIFI_AP_STA : WIFI_STA);
+    WiFi.setHostname(NET_HOSTNAME);
+    WiFi.setAutoReconnect(true);
+    WiFi.disconnect();
+    WiFi.begin(cfg.wifiSsid, cfg.wifiPass);
+    staSinceMs = millis();
+  } else {
+    WiFi.disconnect();
+    startAp();
+  }
+}
+
+void netBegin(const Config& cfg) {
+  WiFi.persistent(false);
+  netApply(cfg);
+  startServices();
+}
+
+void netLoop() {
+  if (staWanted) {
+    bool up = WiFi.status() == WL_CONNECTED;
+    if (up) {
+      staSinceMs = millis();
+      stopAp();
+    } else if (millis() - staSinceMs > STA_GRACE_MS) {
+      startAp();  // home Wi-Fi unreachable: stay usable through the access point
+    }
+  }
+  server.handleClient();
+  ArduinoOTA.handle();
+}
+
+void netInfo(char* out, size_t n) {
+  if (WiFi.status() == WL_CONNECTED) {
+    snprintf(out, n, "http://%s", WiFi.localIP().toString().c_str());
+  } else if (apActive) {
+    snprintf(out, n, "AP %s  %s", NET_AP_SSID, WiFi.softAPIP().toString().c_str());
+  } else {
+    snprintf(out, n, "...");
+  }
+}
+
+int netScan(char names[][33], int max) {
+  if (WiFi.getMode() == WIFI_AP) WiFi.mode(WIFI_AP_STA);
+  int found = WiFi.scanNetworks();
+  int n = 0;
+  for (int i = 0; i < found && n < max; i++) {
+    String ssid = WiFi.SSID(i);
+    if (ssid.isEmpty()) continue;
+    bool dup = false;
+    for (int k = 0; k < n; k++) dup |= ssid == names[k];
+    if (dup) continue;
+    snprintf(names[n++], 33, "%s", ssid.c_str());
+  }
+  WiFi.scanDelete();
+  return n;
+}
