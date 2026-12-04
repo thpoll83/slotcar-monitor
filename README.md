@@ -106,10 +106,45 @@ by 180 degrees. If touches land a few millimetres off at the edges, adjust the
 The panel does not accept partial updates over QSPI, so the firmware draws
 into a full frame in PSRAM and sends that.
 
-## Build and flash
+## Setup
 
-The installer script needs Python 3 and a USB-C data cable. It installs
-PlatformIO into `.venv` inside this folder, builds the firmware and flashes it.
+The steps run in this order: flash the board, check the screen, set up Wi-Fi,
+then wire it to the Control Unit. Flash first, because the wiring check in the
+last step needs the running firmware.
+
+### 1. What you need
+
+- The board and a USB-C cable that carries data. Many charger cables carry
+  power only. If the PC does not react when you plug the board in, try another
+  cable.
+- A PC with Windows, macOS or Linux, about 2 GB of free disk space and an
+  internet connection for the first build.
+- Python 3.8 or newer.
+- Git, or the ZIP download from GitHub.
+
+Install Python:
+
+| System | How |
+|---|---|
+| Windows | Installer from [python.org](https://www.python.org/downloads/). Tick "Add python.exe to PATH" on the first page. |
+| macOS | `brew install python`, or the installer from python.org |
+| Debian, Ubuntu | `sudo apt install python3 python3-venv git` |
+
+### 2. Get the code
+
+```bash
+git clone https://github.com/thpoll83/slotcar-monitor.git
+```
+
+```bash
+cd slotcar-monitor
+```
+
+Without Git: on the GitHub page choose Code → Download ZIP and unpack it.
+
+### 3. Run the installer
+
+Plug the board into the PC. Then:
 
 Linux and macOS:
 
@@ -117,38 +152,100 @@ Linux and macOS:
 ./install.sh
 ```
 
-Windows: double-click `install.bat`, or run it in a terminal.
+Windows: double-click `install.bat`. To see the output after it ends, open a
+terminal in the folder and type `install.bat` there.
 
-Both take a serial port as an argument if the automatic search picks the wrong
-one, for example `./install.sh /dev/ttyACM0` or `install.bat COM5`.
-`./install.sh --ota` flashes over Wi-Fi, `./install.sh --build-only` only builds.
+The script does four things:
 
-If you already have [PlatformIO](https://platformio.org/install):
+1. It looks for Python 3 and stops with a hint if Python is missing.
+2. It creates the folder `.venv` in the project and installs PlatformIO there.
+   Nothing goes into the system. Delete `.venv` to remove it again.
+3. It builds the firmware. The first build downloads the ESP32 compiler and the
+   libraries (about 1 GB, into `~/.platformio`) and takes 5 to 10 minutes.
+   Later builds take under a minute.
+4. It finds the board's serial port, writes the firmware (about 1.3 MB, 20
+   seconds) and restarts the board.
+
+Options:
+
+| Command | Effect |
+|---|---|
+| `./install.sh` | build and flash over USB, port found automatically |
+| `./install.sh /dev/ttyACM0` | use this port (macOS: `/dev/cu.usbmodem...`) |
+| `install.bat COM5` | the same on Windows |
+| `./install.sh --ota` | flash over Wi-Fi to `slotcar.local`, no cable |
+| `./install.sh --build-only` | build without flashing |
+
+If you already use [PlatformIO](https://platformio.org/install), this does the
+same as the script:
 
 ```bash
 pio run -t upload
 ```
 
-The board has native USB. If the upload does not start, hold BOOT, press and
-release RESET, release BOOT, and upload again. Press RESET afterwards.
+### 4. If the upload fails
 
-Later updates need no cable. Either:
+| Message | Fix |
+|---|---|
+| No serial port found, or "Failed to connect" | Put the board into download mode: hold BOOT, press and release RESET, release BOOT. Run the script again. Press RESET once after the upload. |
+| The PC shows no new device at all | The cable carries power only. Use a data cable. |
+| "Permission denied" on Linux | `sudo usermod -aG dialout $USER`, then log out and in again. |
+| Wrong port chosen | Unplug other serial devices, or pass the port as an argument. Windows lists ports in the Device Manager under "Ports (COM & LPT)". |
+| "Could not create .venv" | Debian, Ubuntu: `sudo apt install python3-venv`. |
 
-```bash
-pio run -e ota -t upload
-```
+BOOT and RESET are the two small buttons on the board. The labels are printed
+next to them.
 
-or open `http://slotcar.local/update` in a browser and upload
-`.pio/build/esp32s3/firmware.bin`.
+### 5. First start
 
-## Wi-Fi
+After the upload the screen shows the home screen with six tiles within a
+few seconds, in German. Check these points:
 
-Without Wi-Fi settings the board opens its own network `SlotcarMonitor`. Join it
-and open `http://192.168.4.1`.
+- The picture fills the screen in landscape. If it is upside down, set
+  `BOARD_ROTATION` to `3` in `include/board_config.h` and run the installer
+  again.
+- A tap on a tile opens that screen. If taps land a few millimetres off, adjust
+  the `TOUCH_*_MIN/MAX` values in the same file.
+- The status line says "CU nicht verbunden". That is correct until step 7.
 
-To use the home network: Einstellungen → WLAN → Netze suchen, pick the network,
-type the password. The home screen then shows the address. `http://slotcar.local`
-works on most devices too.
+The screen stays black: press RESET once. If it stays black, the board may be
+a different model than the JC3248W535. Open an issue with a photo of the back.
+
+### 6. Wi-Fi
+
+Without Wi-Fi settings the board opens its own network `SlotcarMonitor` with no
+password. Join it with a phone and open `http://192.168.4.1` to see the live
+view.
+
+To put the board into the home network: Einstellungen → WLAN → Netze suchen,
+pick the network, type the password. The home screen then shows the address.
+`http://slotcar.local` works on most devices too. If the home network is out of
+reach for 20 seconds, the board opens `SlotcarMonitor` again.
+
+### 7. Connect the Control Unit
+
+Build the cable from the [wiring](#wiring) section and plug it into the "PC
+Unit" socket of the Control Unit. Power the board from a USB charger or a power
+bank. The status line changes to "CU verbunden" within a second. If it does not, swap the RX and TX wires.
+
+### 8. Language and first race
+
+Einstellungen → Sprache switches between Deutsch, English and 한국어. Then
+follow [Using it](#using-it).
+
+### Later updates
+
+Get the new code with `git pull`, then use one of these. All settings, drivers
+and records stay on the board.
+
+- USB: run the installer again.
+- Wi-Fi from the PC: `./install.sh --ota` (or `pio run -e ota -t upload`).
+- Wi-Fi from a browser: open `http://slotcar.local/update` and upload
+  `.pio/build/esp32s3/firmware.bin`.
+
+Updates over Wi-Fi need no password at the moment. Anyone in the same network
+can upload firmware. See `OTA_PASSWORD` and `NET_AP_PASSWORD` in
+`include/board_config.h`.
 
 ## Using it
 
