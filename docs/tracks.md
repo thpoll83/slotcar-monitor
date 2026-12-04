@@ -13,6 +13,9 @@ double lane change, yellow = single lane change, violet = junction, blue =
 curve 2, green = banked curve 2, grey = a 90 degree bend made of two curve
 1/45 pieces, black = standard pieces. White marks show the piece joints.
 
+Every layout has at least a 1/3 straight before and after the start piece.
+A curve does not fit there, because the Control Unit housing is in the way.
+
 The four-lane layouts use two start pieces side by side on the Control Unit.
 Each pair of lanes is its own track. Cars cannot move from one track to the
 other.
@@ -22,6 +25,9 @@ change 456 mm (Carrera's product pages), single lane change 456 mm (dealer
 listing for 42003). Assumed, please check before building:
 
 - The start piece on the Control Unit is 114 mm long.
+- The Control Unit housing (grey box "CU" in the drawings) lies beside the
+  start piece, 342 mm along the track and about 175 mm deep. The script keeps
+  171 mm beside the track clear for it.
 - The junction is a cross of 342 x 342 mm with each arm 114 mm wide.
 
 Not used, because their sizes are not confirmed: lane change section 20061609,
@@ -36,12 +42,12 @@ Two mirrored ovals. All four lanes run side by side down the start straight. Bot
 
 ![Twin speedway](tracks/1-twin-speedway.svg)
 
-Footprint 365 x 91 cm. Lap length 7.46 m.
+Footprint 376 x 91 cm. Lap length 7.69 m.
 
 | Piece | Needed | You have |
 |---|---:|---:|
 | Standard straight, 342 mm | 36 | 40 |
-| 1/3 straight, 114 mm | 2 | 14 |
+| 1/3 straight, 114 mm | 6 | 14 |
 | Start piece on the Control Unit, 114 mm | 2 | 2 |
 | Curve 1/90 | 8 | 24 |
 
@@ -51,11 +57,12 @@ Two mirrored tracks with hairpins. Each has a double lane change after the start
 
 ![Twin grand prix](tracks/2-twin-grand-prix.svg)
 
-Footprint 274 x 228 cm. Lap length 9.45 m.
+Footprint 285 x 228 cm. Lap length 9.67 m.
 
 | Piece | Needed | You have |
 |---|---:|---:|
 | Standard straight, 342 mm | 34 | 40 |
+| 1/3 straight, 114 mm | 4 | 14 |
 | Start piece on the Control Unit, 114 mm | 2 | 2 |
 | Curve 1/90 | 12 | 24 |
 | Curve 1/45 | 8 | 8 |
@@ -69,12 +76,12 @@ Each track crosses itself on a junction, so cars can meet at the crossing. No br
 
 ![Twin figure eight](tracks/3-twin-figure-eight.svg)
 
-Footprint 365 x 228 cm. Lap length 8.68 m.
+Footprint 376 x 228 cm. Lap length 8.91 m.
 
 | Piece | Needed | You have |
 |---|---:|---:|
 | Standard straight, 342 mm | 36 | 40 |
-| 1/3 straight, 114 mm | 2 | 14 |
+| 1/3 straight, 114 mm | 6 | 14 |
 | Start piece on the Control Unit, 114 mm | 2 | 2 |
 | Curve 1/90 | 12 | 24 |
 | Junction, 342 mm | 2 | 2 |
@@ -85,12 +92,12 @@ A true 4-lane oval. The inner track uses curve 1, the outer track curve 2 with o
 
 ![Four-lane oval](tracks/4-four-lane-oval.svg)
 
-Footprint 353 x 68 cm. Lap length 6.77 m and 7.49 m.
+Footprint 365 x 91 cm. Lap length 7.00 m and 7.72 m.
 
 | Piece | Needed | You have |
 |---|---:|---:|
 | Standard straight, 342 mm | 32 | 40 |
-| 1/3 straight, 114 mm | 2 | 14 |
+| 1/3 straight, 114 mm | 6 | 14 |
 | Start piece on the Control Unit, 114 mm | 2 | 2 |
 | Curve 1/90 | 4 | 24 |
 | Curve 2/45 | 4 | 4 |
@@ -102,12 +109,12 @@ One track for all cars, using one start piece. Six rows, a banked 180 degree ben
 
 ![Long two-lane track](tracks/5-long-two-lane.svg)
 
-Footprint 285 x 228 cm. Lap length 17.62 m.
+Footprint 296 x 228 cm. Lap length 17.85 m.
 
 | Piece | Needed | You have |
 |---|---:|---:|
 | Standard straight, 342 mm | 35 | 40 |
-| 1/3 straight, 114 mm | 6 | 14 |
+| 1/3 straight, 114 mm | 8 | 14 |
 | Start piece on the Control Unit, 114 mm | 1 | 2 |
 | Curve 1/90 | 5 | 24 |
 | Curve 1/45 | 6 | 8 |
