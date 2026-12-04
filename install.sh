@@ -5,6 +5,10 @@
 #   ./install.sh /dev/ttyACM0     build and flash through this port
 #   ./install.sh --ota            flash over Wi-Fi to slotcar.local
 #   ./install.sh --build-only     build without flashing
+#   ./install.sh --password       choose a new update password, then flash over USB
+#
+# The first run asks for an update password and stores it in ota_password.txt.
+# The board asks for it before it accepts new firmware over Wi-Fi.
 #
 # PlatformIO goes into .venv inside this folder. Nothing is installed system-wide.
 set -euo pipefail
@@ -16,7 +20,8 @@ PORT=()
 case "${1:-}" in
   --build-only) TARGET=() ;;
   --ota) ENV_NAME=ota ;;
-  -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  --password) rm -f ota_password.txt ;;
+  -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   "") ;;
   *) PORT=(--upload-port "$1") ;;
 esac
@@ -34,6 +39,27 @@ if [ ! -x .venv/bin/pio ]; then
     exit 1
   fi
   .venv/bin/python -m pip install --quiet --upgrade pip platformio
+fi
+
+if [ ! -s ota_password.txt ]; then
+  if [ "$ENV_NAME" = ota ]; then
+    echo "ota_password.txt is missing. Flash once over USB first: ./install.sh" >&2
+    exit 1
+  elif [ -t 0 ]; then
+    echo
+    echo "Choose a password for firmware updates over Wi-Fi."
+    echo "8 to 32 characters from A-Z a-z 0-9 . _ -   (you can read it later in ota_password.txt)"
+    while :; do
+      printf "Update password: "
+      IFS= read -r PW
+      if printf '%s' "$PW" | grep -Eq '^[A-Za-z0-9._-]{8,32}$'; then break; fi
+      echo "Not accepted. Use 8 to 32 characters from A-Z a-z 0-9 . _ -"
+    done
+    (umask 077; printf '%s\n' "$PW" > ota_password.txt)
+    echo "Saved in ota_password.txt."
+  else
+    echo "No ota_password.txt and no terminal to ask: this build accepts no updates over Wi-Fi."
+  fi
 fi
 
 if [ ${#TARGET[@]} -gt 0 ] && [ "$ENV_NAME" = esp32s3 ]; then

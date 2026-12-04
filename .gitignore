@@ -3,3 +3,4 @@
 sim/build/
 sim/out/*.ppm
 .venv/
+ota_password.txt

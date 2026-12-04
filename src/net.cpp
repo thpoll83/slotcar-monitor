@@ -15,6 +15,7 @@ namespace {
 
 WebServer server(80);
 bool servicesUp = false;
+bool otaUp = false;
 bool apActive = false;
 bool staWanted = false;
 uint32_t staSinceMs = 0;
@@ -42,14 +43,35 @@ void handleState() {
   server.send_P(200, "application/json", json, n);
 }
 
+bool updatesEnabled() { return strlen(OTA_PASSWORD) > 0; }
+
+// True if the request carries the update password. Otherwise answers it
+// (403 when updates are off, 401 to make the browser ask) and returns false.
+bool updateAllowed() {
+  if (!updatesEnabled()) {
+    server.send(403, "text/plain",
+                "Updates over Wi-Fi are off. Flash over USB with install.sh to set a password.");
+    return false;
+  }
+  if (!server.authenticate(OTA_USER, OTA_PASSWORD)) {
+    server.requestAuthentication(BASIC_AUTH, "Slotcar Monitor update");
+    return false;
+  }
+  return true;
+}
+
 void handleUpdatePage() {
+  if (!updateAllowed()) return;
   String page = FPSTR(UPDATE_PAGE);
   page.replace("%VERSION%", FW_VERSION);
   server.send(200, "text/html", page);
 }
 
+bool uploadAccepted = false;
+
 void handleUpdateDone() {
-  bool ok = !Update.hasError();
+  if (!updateAllowed()) return;
+  bool ok = uploadAccepted && !Update.hasError();
   server.sendHeader("Connection", "close");
   server.send(ok ? 200 : 500, "text/plain", ok ? "OK" : Update.errorString());
   if (ok) {
@@ -61,7 +83,12 @@ void handleUpdateDone() {
 void handleUpdateData() {
   HTTPUpload& up = server.upload();
   if (up.status == UPLOAD_FILE_START) {
-    Update.begin(UPDATE_SIZE_UNKNOWN);
+    // The request headers are complete here, so check the password before
+    // anything touches the flash.
+    uploadAccepted = updatesEnabled() && server.authenticate(OTA_USER, OTA_PASSWORD);
+    if (uploadAccepted) Update.begin(UPDATE_SIZE_UNKNOWN);
+  } else if (!uploadAccepted) {
+    return;
   } else if (up.status == UPLOAD_FILE_WRITE) {
     Update.write(up.buf, up.currentSize);
   } else if (up.status == UPLOAD_FILE_END) {
@@ -81,9 +108,14 @@ void startServices() {
   server.onNotFound([]() { server.send(404, "text/plain", "not found"); });
   server.begin();
 
-  ArduinoOTA.setHostname(NET_HOSTNAME);  // also starts mDNS: http://slotcar.local
-  if (strlen(OTA_PASSWORD) > 0) ArduinoOTA.setPassword(OTA_PASSWORD);
-  ArduinoOTA.begin();
+  if (updatesEnabled()) {
+    ArduinoOTA.setHostname(NET_HOSTNAME);  // also starts mDNS: http://slotcar.local
+    ArduinoOTA.setPassword(OTA_PASSWORD);
+    ArduinoOTA.begin();
+    otaUp = true;
+  } else {
+    MDNS.begin(NET_HOSTNAME);
+  }
   MDNS.addService("http", "tcp", 80);
 }
 
@@ -121,7 +153,7 @@ void netLoop() {
     }
   }
   server.handleClient();
-  ArduinoOTA.handle();
+  if (otaUp) ArduinoOTA.handle();
 }
 
 void netInfo(char* out, size_t n) {
