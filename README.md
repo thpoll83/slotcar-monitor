@@ -108,7 +108,22 @@ into a full frame in PSRAM and sends that.
 
 ## Build and flash
 
-Install [PlatformIO](https://platformio.org/install), then:
+The installer script needs Python 3 and a USB-C data cable. It installs
+PlatformIO into `.venv` inside this folder, builds the firmware and flashes it.
+
+Linux and macOS:
+
+```bash
+./install.sh
+```
+
+Windows: double-click `install.bat`, or run it in a terminal.
+
+Both take a serial port as an argument if the automatic search picks the wrong
+one, for example `./install.sh /dev/ttyACM0` or `install.bat COM5`.
+`./install.sh --ota` flashes over Wi-Fi, `./install.sh --build-only` only builds.
+
+If you already have [PlatformIO](https://platformio.org/install):
 
 ```bash
 pio run -t upload

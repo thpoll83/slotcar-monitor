@@ -289,6 +289,8 @@ void uiShowNameEditor() {
   lv_textarea_set_one_line(edit.ta, true);
   lv_textarea_set_max_length(edit.ta, uint32_t(edit.maxLen));
   lv_textarea_set_text(edit.ta, edit.initial);
+  // LVGL shows each typed character for 1.5 s, then replaces it with a dot.
+  lv_textarea_set_password_mode(edit.ta, edit.password);
   lv_obj_set_style_text_font(edit.ta, &font_ui_18, 0);
   lv_obj_add_state(edit.ta, LV_STATE_FOCUSED);
 
@@ -986,7 +988,7 @@ void wifiPasswordDone(const char* text) {
 }
 
 void wifiAskPassword() {
-  editText(T(S_WIFI_PASSWORD), app.cfg.wifiPass, 64, false, wifiPasswordDone, uiShowWifi);
+  editText(T(S_WIFI_PASSWORD), app.cfg.wifiPass, 64, true, wifiPasswordDone, uiShowWifi);
 }
 
 void wifiNameDone(const char* text) {

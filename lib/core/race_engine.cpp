@@ -209,6 +209,9 @@ void RaceEngine::finishCar(int i) {
   finishCount_++;
 }
 
+// A car that never crossed the line does not hold up the finish. Its first
+// crossing during Finishing would only flag it as finished with 0 laps, so
+// waiting for it cannot change the result.
 void RaceEngine::checkAllFinished() {
   for (int i = 0; i < MAX_SLOTS; i++) {
     if (cars_[i].active && cars_[i].seen && !cars_[i].finished) return;
