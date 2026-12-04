@@ -1,0 +1,6 @@
+{
+  "name": "ui",
+  "version": "1.0.0",
+  "dependencies": [{"name": "core"}, {"name": "lvgl", "owner": "lvgl", "version": "8.4.0"}],
+  "build": {"srcDir": ".", "includeDir": ".", "srcFilter": ["+<*.cpp>", "+<fonts/*.c>"]}
+}
