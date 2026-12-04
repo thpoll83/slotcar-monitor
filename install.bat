@@ -8,8 +8,8 @@ cd /d "%~dp0"
 
 set PY=py -3
 %PY% --version >nul 2>&1 || set PY=python
-%PY% --version >nul 2>&1 || (
-  echo Python 3 is missing. Install it from https://www.python.org/downloads/
+%PY% -c "import sys; sys.exit(sys.version_info < (3, 8))" >nul 2>&1 || (
+  echo Python 3.8 or newer is missing. Install it from https://www.python.org/downloads/
   echo Tick "Add python.exe to PATH" in the installer, then run this script again.
   exit /b 1
 )

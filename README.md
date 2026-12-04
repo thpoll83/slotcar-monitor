@@ -106,10 +106,47 @@ by 180 degrees. If touches land a few millimetres off at the edges, adjust the
 The panel does not accept partial updates over QSPI, so the firmware draws
 into a full frame in PSRAM and sends that.
 
-## Build and flash
+## Setup
 
-The installer script needs Python 3 and a USB-C data cable. It installs
-PlatformIO into `.venv` inside this folder, builds the firmware and flashes it.
+The steps run in this order: flash the board, check the screen, set up Wi-Fi,
+then wire it to the Control Unit. Flash first, because the wiring check in the
+last step needs the running firmware.
+
+### 1. What you need
+
+- The board and a USB-C cable that carries data. Many charger cables carry
+  power only. If the PC does not react when you plug the board in, try another
+  cable.
+- A PC with Windows, macOS or Linux, about 2 GB of free disk space and an
+  internet connection for the first build.
+- Python 3.8 or newer.
+- Git, or the ZIP download from GitHub.
+
+Install Python:
+
+| System | How |
+|---|---|
+| Windows | Installer from [python.org](https://www.python.org/downloads/). Tick "Add python.exe to PATH" on the first page. |
+| macOS | `brew install python`, or the installer from python.org |
+| Debian, Ubuntu | `sudo apt install python3 python3-venv git` |
+
+### 2. Get the code
+
+```bash
+git clone https://github.com/thpoll83/slotcar-monitor.git
+```
+
+```bash
+cd slotcar-monitor
+```
+
+Without Git: on the GitHub page choose Code → Download ZIP and unpack it. The
+folder is then named after the branch, for example `slotcar-monitor-main`.
+Change into that folder instead.
+
+### 3. Run the installer
+
+Plug the board into the PC. Then:
 
 Linux and macOS:
 
@@ -117,54 +154,260 @@ Linux and macOS:
 ./install.sh
 ```
 
-Windows: double-click `install.bat`, or run it in a terminal.
+Windows: double-click `install.bat`. To see the output after it ends, open a
+terminal in the folder and type `.\install.bat` there.
 
-Both take a serial port as an argument if the automatic search picks the wrong
-one, for example `./install.sh /dev/ttyACM0` or `install.bat COM5`.
-`./install.sh --ota` flashes over Wi-Fi, `./install.sh --build-only` only builds.
+The script does four things:
 
-If you already have [PlatformIO](https://platformio.org/install):
+1. It looks for Python 3 and stops with a hint if Python is missing.
+2. It creates the folder `.venv` in the project and installs PlatformIO there.
+   Nothing goes into the system. Delete `.venv` to remove it again.
+3. It builds the firmware. The first build downloads the ESP32 compiler (about
+   1 GB, into `~/.platformio`) and the libraries (into `.pio/libdeps` in the
+   project) and takes 5 to 10 minutes. Later builds take under a minute.
+4. It finds the board's serial port, writes the firmware (about 1.3 MB, 20
+   seconds) and restarts the board.
+
+Options:
+
+| Command | Effect |
+|---|---|
+| `./install.sh` | build and flash over USB, port found automatically |
+| `./install.sh /dev/ttyACM0` | use this port (macOS: `/dev/cu.usbmodem...`) |
+| `.\install.bat COM5` | the same on Windows |
+| `./install.sh --ota` | flash over Wi-Fi to `slotcar.local`, no cable |
+| `./install.sh --build-only` | build without flashing |
+
+If you already use [PlatformIO](https://platformio.org/install), this does the
+same as the script:
 
 ```bash
 pio run -t upload
 ```
 
-The board has native USB. If the upload does not start, hold BOOT, press and
-release RESET, release BOOT, and upload again. Press RESET afterwards.
+### 4. If the upload fails
 
-Later updates need no cable. Either:
+| Message | Fix |
+|---|---|
+| No serial port found, or "Failed to connect" | Put the board into download mode: hold BOOT, press and release RESET, release BOOT. Run the script again. Press RESET once after the upload. |
+| The PC shows no new device at all | The cable carries power only. Use a data cable. |
+| "Permission denied" on Linux | `sudo usermod -aG dialout $USER`, then log out and in again. |
+| Wrong port chosen | Unplug other serial devices, or pass the port as an argument. Windows lists ports in the Device Manager under "Ports (COM & LPT)". |
+| "Could not create .venv" | Debian, Ubuntu: `sudo apt install python3-venv`. |
 
-```bash
-pio run -e ota -t upload
+BOOT and RESET are the two small buttons on the board. The labels are printed
+next to them.
+
+### 5. First start
+
+After the upload the screen shows the home screen with six tiles within a
+few seconds, in German. Check these points:
+
+- The picture fills the screen in landscape. If it is upside down, set
+  `BOARD_ROTATION` to `3` in `include/board_config.h` and run the installer
+  again.
+- A tap on a tile opens that screen. If taps land a few millimetres off, adjust
+  the `TOUCH_*_MIN/MAX` values in the same file.
+- The status line says "CU nicht verbunden". That is correct until step 7.
+
+The screen stays black: press RESET once. If it stays black, the board may be
+a different model than the JC3248W535. Open an issue with a photo of the back.
+
+### 6. Wi-Fi
+
+Without Wi-Fi settings the board opens its own network `SlotcarMonitor` with no
+password. Join it with a phone and open `http://192.168.4.1` to see the live
+view.
+
+To put the board into the home network: Einstellungen → WLAN → Netze suchen,
+pick the network, type the password. The home screen then shows the address.
+`http://slotcar.local` works on most devices too. If the home network is out of
+reach for 20 seconds, the board opens `SlotcarMonitor` again.
+
+### 7. Connect the Control Unit
+
+Build the cable from the [wiring](#wiring) section and plug it into the "PC
+Unit" socket of the Control Unit. Power the board from a USB charger or a power
+bank. The status line changes to "CU verbunden" within a second. If it does not, swap the RX and TX wires.
+
+### 8. Language and first race
+
+Einstellungen → Sprache switches between Deutsch, English and 한국어. Then
+see [Screens and flow](#screens-and-flow).
+
+### Later updates
+
+Get the new code with `git pull`. If you used the ZIP download, download and
+unpack the ZIP again. Then use one of these. All settings, drivers and records
+stay on the board.
+
+- USB: run the installer again.
+- Wi-Fi from the PC: `./install.sh --ota` (or `pio run -e ota -t upload`).
+- Wi-Fi from a browser: build first with `./install.sh --build-only` (or
+  `pio run`). Then open `http://slotcar.local/update` and upload
+  `.pio/build/esp32s3/firmware.bin`.
+
+Updates over Wi-Fi need no password at the moment. Anyone in the same network
+can upload firmware. Two settings in `include/board_config.h` narrow this, but
+neither closes it:
+
+- `OTA_PASSWORD` protects the update from the PC (`--ota`). It does not protect
+  the browser page `/update`.
+- `NET_AP_PASSWORD` puts a password on the board's own network
+  `SlotcarMonitor`. It does not protect the board inside the home network.
+
+## Screens and flow
+
+The screenshots show the English texts. The board starts in German, so each
+button is named in English first and in German in brackets. All pictures come
+from the simulator (`sim/run.sh`).
+
+### Map
+
+```mermaid
+flowchart TD
+    Home[Home]
+    Home --> Setup[Race setup]
+    Home --> PSetup[Practice setup]
+    Home --> Records[Records]
+    Home --> Drivers[Drivers]
+    Home --> Tracks[Tracks]
+    Home --> Settings[Settings]
+    Drivers --> Editor[Name editor]
+    Tracks --> Editor
+    Settings --> Wifi[Wi-Fi]
+    Wifi --> Editor
+    Setup -->|START| Lights[Start lights]
+    PSetup -->|START| Live
+    Lights -->|lights out| Live[Live timing]
+    Live -->|Pause / Resume| Lights
+    Live -->|race over, or End| Results[Results]
+    Results -->|Rematch| Lights
+    Results -->|Menu| Home
 ```
 
-or open `http://slotcar.local/update` in a browser and upload
-`.pio/build/esp32s3/firmware.bin`.
+Every screen below Home has a back arrow at the top left. It returns to the
+screen one level up. The settings save when you leave them.
 
-## Wi-Fi
+### Home
 
-Without Wi-Fi settings the board opens its own network `SlotcarMonitor`. Join it
-and open `http://192.168.4.1`.
+![Home](docs/screens/01_home_en.png)
 
-To use the home network: Einstellungen → WLAN → Netze suchen, pick the network,
-type the password. The home screen then shows the address. `http://slotcar.local`
-works on most devices too.
+Six tiles: Race (Rennen), Practice (Training), Records (Rekorde), Drivers
+(Fahrer), Tracks (Strecken), Settings (Einstellungen). The top right shows
+whether the Control Unit answers, and below it the address of the live view
+in the browser.
 
-## Using it
+### Drivers and tracks
 
-1. Fahrer: add the drivers. Strecken: add the track.
-2. Rennen: pick the track, laps or time, and a driver for each hand controller
-   number. The setup stays stored.
-3. START. The monitor switches the CU's start lights on, runs the countdown and
-   starts timing when the lights go out. The first crossing of the line starts
-   lap 1.
-4. Pause cuts track power through the CU (same as its start button). Weiter runs
-   the countdown again. A lap that includes a pause sets no best time.
-5. A lap race ends when the leader completes the last lap. The others finish
-   their current lap. A time race ends the same way once the time is up.
-6. Nochmal starts the same race again.
+![Drivers](docs/screens/03_drivers_en.png)
 
-Crossings faster than "Kürzeste Runde" (default 1.5 s) are ignored.
+Do this once before the first race. Drivers and Tracks work the same way. The
+`+` button at the top right adds an entry, the pencil renames it, the bin
+deletes it after a confirmation. The board stores up to 12 drivers and 8
+tracks.
+
+![Name editor](docs/screens/04_name_editor_en.png)
+
+`+` and the pencil open the name editor. Type up to 14 characters. The tick on
+the keyboard saves and returns to the list. The back arrow returns without
+saving. The same editor asks for the Wi-Fi name and password.
+
+### Race setup
+
+![Race setup](docs/screens/02_race_setup_en.png)
+
+Race on the home screen opens this. Pick the track, then Laps (Runden) or Time
+(Zeit) and the number next to it. Below that, each hand controller number 1 to
+6 gets a driver or "- free -" ("- frei -"). The board remembers the whole
+setup, so the next race needs only a tap on START.
+
+Practice opens the same screen without the laps and time choice. START goes
+straight to the live timing, without start lights. Practice has no end, no
+Pause button, and ranks the drivers by best lap.
+
+### Start lights
+
+![Start lights](docs/screens/05_start_lights_en.png)
+
+START switches the start lights of the Control Unit on and shows them on the
+screen. All five lights stay on for 1.5 seconds, then they count down. Timing
+starts when the lights go out. You do not touch the Control Unit.
+
+A car that moves too early causes "False start!" ("Fehlstart!"). Restart
+(Neustart) runs the lights again.
+
+If the screen says "Waiting for Control Unit ..." the cable or the CU power is
+missing.
+
+### Live timing
+
+![Live race](docs/screens/06_live_race_en.png)
+
+One row per driver, sorted by position: laps, last lap, best lap, gap to the
+leader. The best lap of the race is highlighted. The header shows the current
+lap or the remaining time. The first crossing of the line starts lap 1.
+
+- Pause cuts the track power through the CU, the same as its start button.
+  Resume (Weiter) runs the start lights again. A lap that includes a pause
+  sets no best time.
+- End (Beenden) asks for confirmation in a race and then shows the results. If nobody
+  has finished a lap, it returns to Home.
+- A lap race ends when the leader completes the last lap. The others finish
+  their current lap. A time race ends the same way once the time is up. The
+  screen then changes to the results without a tap.
+
+Crossings faster than "Shortest lap" (default 1.5 s, in the settings) are
+ignored.
+
+![Practice with fuel](docs/screens/11_practice_fuel_en.png)
+
+With "Fuel / pit stops" switched on in the settings, each row also shows a fuel
+bar. This needs the fuel mode of the Control Unit.
+
+### Results
+
+![Results](docs/screens/07_results_en.png)
+
+The final order with laps and best laps. A new track record gets its own line
+and is saved. Rematch (Nochmal) starts the same race again and goes straight to
+the start lights. Menu (Menü) returns to Home.
+
+### Records
+
+![Records](docs/screens/08_records_en.png)
+
+The fastest lap of each track with the driver's name. The button in a row
+clears that record after a confirmation.
+
+### Settings
+
+![Settings](docs/screens/09_settings_en.png)
+
+Language, screen brightness, shortest lap, fuel display, Wi-Fi. The last rows
+show the network address and the firmware versions of the board and the CU.
+
+![Wi-Fi](docs/screens/10_wifi_en.png)
+
+The Wi-Fi row opens the network screen. "Scan networks" (Netze suchen) lists
+the networks in range. A tap on one asks for the password. "Enter name" (Name
+eingeben) is for hidden networks.
+
+### Live view in the browser
+
+![Web view](docs/screens/web_live.png)
+
+Open the address from the home screen on a phone, tablet or TV. The page shows
+the same table as the live timing screen and refreshes on its own. It only
+displays. Starting and stopping happens on the touch screen.
+
+### A typical evening
+
+1. Home → Race. The setup from last time is still there. Change a driver if
+   someone new plays.
+2. START. Lights, countdown, race.
+3. The results appear on their own. Rematch for the next round.
+4. Menu → Records to see who holds the track record.
 
 ## Project layout
 
