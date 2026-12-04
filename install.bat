@@ -3,6 +3,9 @@ rem Builds the firmware and flashes it to the board over USB.
 rem   install.bat          build and flash, port found automatically
 rem   install.bat COM5     build and flash through this port
 rem PlatformIO goes into .venv inside this folder.
+rem The first run asks for an update password and stores it in ota_password.txt.
+rem The board asks for it before it accepts new firmware over Wi-Fi.
+rem Delete ota_password.txt to choose a new one.
 setlocal
 cd /d "%~dp0"
 
@@ -19,6 +22,21 @@ if not exist .venv\Scripts\pio.exe (
   %PY% -m venv .venv || exit /b 1
   .venv\Scripts\python -m pip install --quiet --upgrade pip platformio || exit /b 1
 )
+
+.venv\Scripts\python tools\ask_password.py --check && goto havepw
+echo.
+echo Choose a password for firmware updates over Wi-Fi.
+echo 8 to 32 characters from A-Z a-z 0-9 . _ -   Press Enter alone to get a random one.
+echo It is stored readable in ota_password.txt, so you can look it up later.
+:askpw
+set "PW="
+set /p "PW=Update password: "
+.venv\Scripts\python tools\ask_password.py
+if errorlevel 1 (
+  echo Not accepted. Use 8 to 32 characters from A-Z a-z 0-9 . _ -
+  goto askpw
+)
+:havepw
 
 set PORT=
 if not "%~1"=="" set PORT=--upload-port %~1

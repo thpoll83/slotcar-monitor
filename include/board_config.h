@@ -35,4 +35,10 @@
 #define NET_HOSTNAME "slotcar"            // http://slotcar.local
 #define NET_AP_SSID "SlotcarMonitor"      // access point when no Wi-Fi is set up
 #define NET_AP_PASSWORD ""                // "" = open, otherwise 8+ characters
-#define OTA_PASSWORD ""                   // "" = no password for updates
+// Password for firmware updates over Wi-Fi (browser page /update, user "admin",
+// and "pio run -e ota"). The build takes it from ota_password.txt, which the
+// installer script writes. Empty = the firmware accepts no updates over Wi-Fi.
+#ifndef OTA_PASSWORD
+#define OTA_PASSWORD ""
+#endif
+#define OTA_USER "admin"

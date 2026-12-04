@@ -11,7 +11,7 @@ Guition JC3248W535, an ESP32-S3 board with a 3.5" 480x320 touch display
 - Optional fuel bar and pit stop count (when the CU runs in fuel mode)
 - German, English and Korean
 - Live view in the browser (phone, tablet, TV) over Wi-Fi
-- Firmware updates over Wi-Fi
+- Firmware updates over Wi-Fi, protected by a password
 
 | | |
 |---|---|
@@ -167,15 +167,17 @@ Linux and macOS:
 Windows: double-click `install.bat`. To see the output after it ends, open a
 terminal in the folder and type `.\install.bat` there.
 
-The script does four things:
+The script does five things:
 
 1. It looks for Python 3 and stops with a hint if Python is missing.
 2. It creates the folder `.venv` in the project and installs PlatformIO there.
    Nothing goes into the system. Delete `.venv` to remove it again.
-3. It builds the firmware. The first build downloads the ESP32 compiler (about
+3. It asks for an update password on the first run. See
+   [Update password](#update-password).
+4. It builds the firmware. The first build downloads the ESP32 compiler (about
    1 GB, into `~/.platformio`) and the libraries (into `.pio/libdeps` in the
    project) and takes 5 to 10 minutes. Later builds take under a minute.
-4. It finds the board's serial port, writes the firmware (about 1.3 MB, 20
+5. It finds the board's serial port, writes the firmware (about 1.3 MB, 20
    seconds) and restarts the board.
 
 Options:
@@ -187,6 +189,7 @@ Options:
 | `.\install.bat COM5` | the same on Windows |
 | `./install.sh --ota` | flash over Wi-Fi to `slotcar.local`, no cable |
 | `./install.sh --build-only` | build without flashing |
+| `./install.sh --password` | choose a new update password, then flash over USB |
 
 If you already use [PlatformIO](https://platformio.org/install), this does the
 same as the script:
@@ -257,14 +260,32 @@ stay on the board.
   `pio run`). Then open `http://slotcar.local/update` and upload
   `.pio/build/esp32s3/firmware.bin`.
 
-Updates over Wi-Fi need no password at the moment. Anyone in the same network
-can upload firmware. Two settings in `include/board_config.h` narrow this, but
-neither closes it:
+### Update password
 
-- `OTA_PASSWORD` protects the update from the PC (`--ota`). It does not protect
-  the browser page `/update`.
-- `NET_AP_PASSWORD` puts a password on the board's own network
-  `SlotcarMonitor`. It does not protect the board inside the home network.
+The board accepts new firmware over Wi-Fi only with the update password.
+
+- The installer asks for it on the first run and stores it in
+  `ota_password.txt` in the project folder. Press Enter alone at the prompt to
+  get a random 16-character password. Git ignores that file. Open it to
+  read the password again.
+- The build compiles the password into the firmware.
+- `./install.sh --ota` and `pio run -e ota -t upload` read it from the file.
+- The browser page `/update` asks for a user name and a password. The user name
+  is `admin`.
+- To change it, run `./install.sh --password` with the board on USB (Windows:
+  delete `ota_password.txt` and run `install.bat`). An update over Wi-Fi cannot
+  change it, because the board still checks the old password.
+- If the flash fails during a change, `install.sh` puts the old password back
+  into the file, because the board still has it.
+- Five wrong passwords block every attempt for one minute.
+- A build without `ota_password.txt` accepts no updates over Wi-Fi at all.
+  `/update` then answers "Updates over Wi-Fi are off".
+
+Limits: the browser sends the password without encryption, like every page on
+the board. Someone who records the Wi-Fi traffic during an update can read it.
+The board's own network `SlotcarMonitor` is open unless you set
+`NET_AP_PASSWORD` in `include/board_config.h`, so update through the home
+network. The live view needs no password.
 
 ## Screens and flow
 
