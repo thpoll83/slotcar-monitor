@@ -30,8 +30,24 @@ fits it to GO!!! / DIGITAL 143 track:
 [Adapter for Carrera Digital 143, Control Unit conversion](https://www.printables.com/model/79487-adapter-for-carrera-digital-143-control-unit-conve)
 on Printables. The monitor works the same on both track systems.
 
-[Track ideas](docs/tracks.md) has five layouts for 143 track with a parts list
-for each.
+Nine layouts for 143 track, drawn and checked by `tools/track_layouts.py`.
+[Track ideas](docs/tracks.md) has the larger drawings, a parts list for each
+layout and the rules behind them: a straight on both sides of the start piece,
+342 mm of straight between a curve and a lane change, and no straight over
+1.6 m into curve 1. "Twin" layouts use two start pieces side by side, so four
+lanes line up at the start and each pair of lanes is its own track.
+
+| Layout | Drawing | Footprint | Lap | To buy |
+|---|---|---|---|---|
+| [Twin speedway](docs/tracks.md) | <img src="docs/tracks/1-twin-speedway.svg" width="260" alt="Twin speedway"> | 331 x 205 cm | 7.67 m | nothing |
+| [Twin grand prix](docs/tracks.md) | <img src="docs/tracks/2-twin-grand-prix.svg" width="260" alt="Twin grand prix"> | 365 x 205 cm | 8.21 m | nothing |
+| [Twin figure eight](docs/tracks.md) | <img src="docs/tracks/3-twin-figure-eight.svg" width="260" alt="Twin figure eight"> | 333 x 91 cm | 7.08 m | nothing |
+| [Four-lane oval](docs/tracks.md) | <img src="docs/tracks/4-four-lane-oval.svg" width="260" alt="Four-lane oval"> | 205 x 91 cm | 3.81 m and 4.53 m | nothing |
+| [Long two-lane track](docs/tracks.md) | <img src="docs/tracks/5-long-two-lane.svg" width="260" alt="Long two-lane track"> | 308 x 239 cm | 19.61 m | nothing |
+| [Big figure eight](docs/tracks.md) | <img src="docs/tracks/6-big-figure-eight.svg" width="260" alt="Big figure eight"> | 455 x 94 cm | 10.13 m | nothing |
+| [Twin hexagon](docs/tracks.md) | <img src="docs/tracks/7-twin-hexagon.svg" width="260" alt="Twin hexagon"> | 231 x 188 cm | 5.18 m | nothing |
+| [Twin wide oval](docs/tracks.md) | <img src="docs/tracks/8-twin-wide-oval.svg" width="260" alt="Twin wide oval"> | 376 x 137 cm | 7.95 m | 8 x curve 2/45 (20061617) |
+| [Wide four-lane oval](docs/tracks.md) | <img src="docs/tracks/9-wide-four-lane-oval.svg" width="260" alt="Wide four-lane oval"> | 399 x 114 cm | 7.95 m and 8.66 m | 4 x curve 2/45 (20061617) and 8 x curve 3/45 (20061645) |
 
 ## Status
 
