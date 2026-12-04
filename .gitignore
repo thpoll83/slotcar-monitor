@@ -5,3 +5,4 @@ sim/out/*.ppm
 .venv/
 ota_password.txt
 ota_password.txt.*
+__pycache__/

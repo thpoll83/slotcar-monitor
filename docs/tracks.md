@@ -1,0 +1,256 @@
+# Track ideas
+
+Layouts for Carrera GO!!! / DIGITAL 143 track with the Control Unit 30352 on a
+143 adapter. `tools/track_layouts.py` generates this page. It walks every piece
+of a layout, checks that the track closes, that it does not run over itself and
+that it fits a floor of 500 x 250 cm, and counts the pieces.
+
+The "You have" column is the estimate from December 2026. Edit `OWNED` in the
+script to change it.
+
+Colours in the drawings: red = start piece with driving direction, orange =
+double lane change, yellow = single lane change, violet = junction, blue =
+curve 2, green = banked curve 2, pink = curve 3, grey = a 90 degree bend made of two curve
+1/45 pieces or a single curve 1/45, black = standard pieces. White marks show the piece joints.
+
+Every layout has at least a 1/3 straight before and after the start piece.
+A curve does not fit there, because the Control Unit housing is in the way.
+
+The four-lane layouts use two start pieces side by side on the Control Unit.
+Each pair of lanes is its own track. Cars cannot move from one track to the
+other.
+
+Checked sizes: straights 342 and 114 mm, curve 1 and curve 2, double lane
+change 456 mm (Carrera's product pages), single lane change 456 mm (dealer
+listing for 42003). The junction is a 342 mm straight. The crossing track
+plugs into its long sides at the middle third, so the way across is 114 mm. Assumed, please check before building:
+
+- The start piece on the Control Unit is 114 mm long.
+- The Control Unit housing (grey box "CU" in the drawings) lies beside the
+  start piece, 342 mm along the track and about 175 mm deep. The script keeps
+  171 mm beside the track clear for it.
+
+Not used, because their sizes are not confirmed: lane change section 20061609,
+loopings, single-lane pieces, supports and bridges. All layouts are flat.
+
+Any standard straight plus a 1/3 straight on the same run can be swapped for a
+lane change (456 mm), and the other way round, as long as rule 2 below holds.
+
+## Rules the script enforces
+
+1. At least a 1/3 straight before and after the start piece.
+2. At least one standard straight (342 mm) between any curve and a lane
+   change, on both sides. A car that still slides out of a corner does not
+   switch cleanly, and a car that has just switched is not ready to turn.
+3. A straight longer than 1.6 m never ends in curve 1. Long straights end in
+   curve 2 or curve 3. Curve 1 has an inner lane radius of about 14 cm, which
+   is too tight to brake for from full speed.
+
+## What else makes a good track
+
+Collected from two guides: Chris Frost's
+[track design article](https://slotcarracing.org.uk/trackbuild/track1.htm) for
+the British Slot Car Racing Association and the
+[Slot Racer manual](https://slotracer.online/manual/track.php).
+
+- One long straight where the cars reach full speed. Straights under about
+  1.2 m blur into the corners on both ends. A short straight is useful inside
+  an S-bend, where it lets the car settle.
+- Mix corner radii, corner angles and straight lengths. A lap of equal
+  corners is boring.
+- Equal lap length for all lanes. A true figure eight evens the lanes out. A
+  loop inside a loop makes the difference bigger. The twin layouts here give
+  both tracks the same lap.
+- Cars come off at the corner entry (braking too late) and at the corner exit
+  (full power too early), then slide on along the next straight. Keep those
+  places free and within reach.
+- Nobody reaches further than about 1.2 m. The layouts here are at most
+  205 cm deep, so each spot is within 103 cm of a long side. The long
+  two-lane track is 239 cm deep and sits right at that limit.
+- Stand where you see every corner. You do not need to see the car on the
+  parts you drive at full power.
+- Bridges go over a straight, away from corners, and not over a braking
+  point. The track under a bridge should be a plain straight.
+- On digital track, avoid junctions and squeezes. More cars share a lane, so
+  every extra crash site costs more. The figure eight breaks this rule on
+  purpose.
+- Put the lane change near the end of a straight, where the cars slow down
+  anyway.
+
+## Twin speedway
+
+Two mirrored tracks. All four lanes run side by side down a 2.7 m start straight into a wide curve 2 bend, flat on one track and banked on the other. A kink splits the way back into two short straights, each with a single lane change.
+
+![Twin speedway](tracks/1-twin-speedway.svg)
+
+Footprint 331 x 205 cm. Lap length 7.67 m. Longest straight 2.74 m.
+
+| Piece | Needed | You have |
+|---|---:|---:|
+| Standard straight, 342 mm | 22 | 40 |
+| 1/3 straight, 114 mm | 8 | 14 |
+| Start piece on the Control Unit, 114 mm | 2 | 2 |
+| Curve 1/90 | 8 | 24 |
+| Curve 2/45 | 4 | 4 |
+| Banked curve 2/45 | 4 | 4 |
+| DIGITAL 143 double lane change, 456 mm | 2 | 2 |
+| DIGITAL 143 lane change left, 456 mm | 2 | 3 |
+| DIGITAL 143 lane change right, 456 mm | 2 | 3 |
+
+## Twin grand prix
+
+Like the speedway, with a 3.1 m main straight and a tight four-corner section before the start. The short straights inside that section let the car settle between the corners.
+
+![Twin grand prix](tracks/2-twin-grand-prix.svg)
+
+Footprint 365 x 205 cm. Lap length 8.21 m. Longest straight 3.08 m.
+
+| Piece | Needed | You have |
+|---|---:|---:|
+| Standard straight, 342 mm | 22 | 40 |
+| 1/3 straight, 114 mm | 8 | 14 |
+| Start piece on the Control Unit, 114 mm | 2 | 2 |
+| Curve 1/90 | 12 | 24 |
+| Curve 2/45 | 4 | 4 |
+| Banked curve 2/45 | 4 | 4 |
+| DIGITAL 143 double lane change, 456 mm | 2 | 2 |
+| DIGITAL 143 lane change left, 456 mm | 2 | 3 |
+| DIGITAL 143 lane change right, 456 mm | 2 | 3 |
+
+## Twin figure eight
+
+Each track is a lying eight. The two ways cross diagonally on a junction, so left and right turns even out and no bridge is needed. Cars can collide on the crossing. The guides advise against junctions for that reason, so build this one for fun, not for a championship. Uses all eight curve 1/45.
+
+![Twin figure eight](tracks/3-twin-figure-eight.svg)
+
+Footprint 333 x 91 cm. Lap length 7.08 m. Longest straight 1.25 m.
+
+| Piece | Needed | You have |
+|---|---:|---:|
+| Standard straight, 342 mm | 18 | 40 |
+| 1/3 straight, 114 mm | 8 | 14 |
+| Start piece on the Control Unit, 114 mm | 2 | 2 |
+| Curve 1/90 | 8 | 24 |
+| Curve 1/45 | 8 | 8 |
+| DIGITAL 143 double lane change, 456 mm | 2 | 2 |
+| DIGITAL 143 lane change left, 456 mm | 2 | 3 |
+| DIGITAL 143 lane change right, 456 mm | 2 | 3 |
+| Junction, 342 mm | 2 | 2 |
+
+## Four-lane oval
+
+A small true 4-lane oval for beginners. The straights are 1.4 m, short enough for the tight curve 1 of the inner track. The outer track uses curve 2 with one banked end. The outer lap is 716 mm longer, so swap tracks between heats.
+
+![Four-lane oval](tracks/4-four-lane-oval.svg)
+
+Footprint 205 x 91 cm. Lap length 3.81 m and 4.53 m. Longest straight 1.37 m.
+
+| Piece | Needed | You have |
+|---|---:|---:|
+| Standard straight, 342 mm | 8 | 40 |
+| 1/3 straight, 114 mm | 6 | 14 |
+| Start piece on the Control Unit, 114 mm | 2 | 2 |
+| Curve 1/90 | 4 | 24 |
+| Curve 2/45 | 4 | 4 |
+| Banked curve 2/45 | 4 | 4 |
+| DIGITAL 143 double lane change, 456 mm | 2 | 2 |
+| DIGITAL 143 lane change left, 456 mm | 2 | 3 |
+
+## Long two-lane track
+
+One track for all cars, using one start piece. Two 2.4 m straights end in curve 2, one of them in the banked 180 degree bend. The four rows between them each step sideways over a diagonal, so the infield is a band of S-bends between hairpins.
+
+![Long two-lane track](tracks/5-long-two-lane.svg)
+
+Footprint 308 x 239 cm. Lap length 19.61 m. Longest straight 2.39 m.
+
+| Piece | Needed | You have |
+|---|---:|---:|
+| Standard straight, 342 mm | 32 | 40 |
+| 1/3 straight, 114 mm | 7 | 14 |
+| Start piece on the Control Unit, 114 mm | 1 | 2 |
+| Curve 1/90 | 8 | 24 |
+| Curve 1/45 | 8 | 8 |
+| Curve 2/45 | 4 | 4 |
+| Banked curve 2/45 | 4 | 4 |
+| DIGITAL 143 double lane change, 456 mm | 2 | 2 |
+| DIGITAL 143 lane change left, 456 mm | 2 | 3 |
+| DIGITAL 143 lane change right, 456 mm | 2 | 3 |
+
+## Big figure eight
+
+One track for all cars. The left loop runs through the banked 180 degree bend, the right loop is a five-sided ring of curve 1/45. The two ways cross diagonally on a junction, so mind the crossing.
+
+![Big figure eight](tracks/6-big-figure-eight.svg)
+
+Footprint 455 x 94 cm. Lap length 10.13 m. Longest straight 1.71 m.
+
+| Piece | Needed | You have |
+|---|---:|---:|
+| Standard straight, 342 mm | 14 | 40 |
+| 1/3 straight, 114 mm | 7 | 14 |
+| Start piece on the Control Unit, 114 mm | 1 | 2 |
+| Curve 1/45 | 6 | 8 |
+| Curve 2/45 | 2 | 4 |
+| Banked curve 2/45 | 4 | 4 |
+| DIGITAL 143 double lane change, 456 mm | 2 | 2 |
+| DIGITAL 143 lane change left, 456 mm | 1 | 3 |
+| DIGITAL 143 lane change right, 456 mm | 1 | 3 |
+| Junction, 342 mm | 1 | 2 |
+
+## Twin hexagon
+
+Two mirrored six-cornered tracks. Each end is a 45, a 90 and a 45 degree curve with diagonal straights between, so no corner follows a long straight. Uses all eight curve 1/45.
+
+![Twin hexagon](tracks/7-twin-hexagon.svg)
+
+Footprint 231 x 188 cm. Lap length 5.18 m. Longest straight 1.37 m.
+
+| Piece | Needed | You have |
+|---|---:|---:|
+| Standard straight, 342 mm | 16 | 40 |
+| 1/3 straight, 114 mm | 6 | 14 |
+| Start piece on the Control Unit, 114 mm | 2 | 2 |
+| Curve 1/90 | 4 | 24 |
+| Curve 1/45 | 8 | 8 |
+| DIGITAL 143 double lane change, 456 mm | 2 | 2 |
+| DIGITAL 143 lane change left, 456 mm | 1 | 3 |
+| DIGITAL 143 lane change right, 456 mm | 1 | 3 |
+
+## Twin wide oval (needs 8 more curve 2/45)
+
+To buy: 8 x curve 2/45 (20061617). Two mirrored ovals with curve 2 at both ends, so both 3.1 m straights end in a wide bend. One bend of the second track is banked. Fast and easy to drive, with all four lanes side by side on the start straight.
+
+![Twin wide oval (needs 8 more curve 2/45)](tracks/8-twin-wide-oval.svg)
+
+Footprint 376 x 137 cm. Lap length 7.95 m. Longest straight 3.08 m.
+
+| Piece | Needed | You have |
+|---|---:|---:|
+| Standard straight, 342 mm | 26 | 40 |
+| 1/3 straight, 114 mm | 4 | 14 |
+| Start piece on the Control Unit, 114 mm | 2 | 2 |
+| Curve 2/45 | 12 | 4 (short by 8) |
+| Banked curve 2/45 | 4 | 4 |
+| DIGITAL 143 double lane change, 456 mm | 2 | 2 |
+| DIGITAL 143 lane change left, 456 mm | 2 | 3 |
+| DIGITAL 143 lane change right, 456 mm | 2 | 3 |
+
+## Wide four-lane oval (needs 4 more curve 2/45 and 8 curve 3/45)
+
+To buy: 4 x curve 2/45 (20061617) and 8 x curve 3/45 (20061645). All four lanes run side by side for the whole lap, like a club track. The inner track uses curve 2, the outer track curve 3. The outer lap is 716 mm longer, so swap tracks between heats. Check the angle printed under the curve 3 pieces first: Carrera's page says 30 degrees in one place, and then the bends need 12 pieces.
+
+![Wide four-lane oval (needs 4 more curve 2/45 and 8 curve 3/45)](tracks/9-wide-four-lane-oval.svg)
+
+Footprint 399 x 114 cm. Lap length 7.95 m and 8.66 m. Longest straight 3.08 m.
+
+| Piece | Needed | You have |
+|---|---:|---:|
+| Standard straight, 342 mm | 26 | 40 |
+| 1/3 straight, 114 mm | 4 | 14 |
+| Start piece on the Control Unit, 114 mm | 2 | 2 |
+| Curve 2/45 | 8 | 4 (short by 4) |
+| DIGITAL 143 double lane change, 456 mm | 2 | 2 |
+| DIGITAL 143 lane change left, 456 mm | 2 | 3 |
+| DIGITAL 143 lane change right, 456 mm | 2 | 3 |
+| Curve 3/45 | 8 | 0 (short by 8) |
