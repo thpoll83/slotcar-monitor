@@ -254,3 +254,22 @@ Footprint 399 x 114 cm. Lap length 7.95 m and 8.66 m. Longest straight 3.08 m.
 | DIGITAL 143 lane change left, 456 mm | 2 | 3 |
 | DIGITAL 143 lane change right, 456 mm | 2 | 3 |
 | Curve 3/45 | 8 | 0 (short by 8) |
+
+## Twin round figure eight (needs 16 more curve 1/45)
+
+To buy: 16 x curve 1/45 (20061611). Two mirrored figure eights with five-sided loops, built from curve 1/45 only. The two ways cross diagonally on a junction, so mind the crossing. No straight is longer than 1.4 m, and every corner is a gentle 45 degrees except the two loop ends.
+
+![Twin round figure eight (needs 16 more curve 1/45)](tracks/10-twin-round-figure-eight.svg)
+
+Footprint 441 x 188 cm. Lap length 10.05 m. Longest straight 1.37 m.
+
+| Piece | Needed | You have |
+|---|---:|---:|
+| Standard straight, 342 mm | 36 | 40 |
+| 1/3 straight, 114 mm | 6 | 14 |
+| Start piece on the Control Unit, 114 mm | 2 | 2 |
+| Curve 1/45 | 24 | 8 (short by 16) |
+| DIGITAL 143 double lane change, 456 mm | 2 | 2 |
+| DIGITAL 143 lane change left, 456 mm | 2 | 3 |
+| DIGITAL 143 lane change right, 456 mm | 2 | 3 |
+| Junction, 342 mm | 2 | 2 |
