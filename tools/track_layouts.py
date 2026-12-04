@@ -34,15 +34,24 @@ PIECES = {
     "L2": ("Curve 2/45", "c", 2.5), "R2": ("Curve 2/45", "c", 2.5),        # two pieces per corner
     "B2L": ("Banked curve 2/45", "c", 2.5), "B2R": ("Banked curve 2/45", "c", 2.5),
     "L3": ("Curve 3/45", "c", 3.5), "R3": ("Curve 3/45", "c", 3.5),        # two pieces per corner
+    # single 45 degree pieces, for diagonals
+    "l1": ("Curve 1/45", "c", 1.5), "r1": ("Curve 1/45", "c", 1.5),
+    "l2": ("Curve 2/45", "c", 2.5), "r2": ("Curve 2/45", "c", 2.5),
+    "bl": ("Banked curve 2/45", "c", 2.5), "br": ("Banked curve 2/45", "c", 2.5),
+    "l3": ("Curve 3/45", "c", 3.5), "r3": ("Curve 3/45", "c", 3.5),
 }
+HALF = ("l1", "r1", "l2", "r2", "bl", "br", "l3", "r3")       # these turn 45 degrees, all other curves 90
+LEFT = ("L", "l", "L2", "B2L", "L3", "l1", "l2", "bl", "l3")
 PER_CORNER = {"l": 2, "r": 2, "L2": 2, "R2": 2, "B2L": 2, "B2R": 2, "L3": 2, "R3": 2}
 COLORS = {"T": "#d6221a", "D": "#e08a00", "WL": "#e0b000", "WR": "#e0b000", "X": "#7a4fd0", "Xc": "#7a4fd0", "l": "#3d444c", "r": "#3d444c",
-          "L2": "#1f6fb5", "R2": "#1f6fb5", "B2L": "#1a9a8a", "B2R": "#1a9a8a", "L3": "#b5327a", "R3": "#b5327a"}
-DIRS = [(1, 0), (0, 1), (-1, 0), (0, -1)]  # E N W S
+          "L2": "#1f6fb5", "R2": "#1f6fb5", "B2L": "#1a9a8a", "B2R": "#1a9a8a", "L3": "#b5327a", "R3": "#b5327a",
+          "l1": "#3d444c", "r1": "#3d444c", "l2": "#1f6fb5", "r2": "#1f6fb5", "bl": "#1a9a8a", "br": "#1a9a8a", "l3": "#b5327a", "r3": "#b5327a"}
+DIRS = [(math.cos(math.radians(45 * i)), math.sin(math.radians(45 * i))) for i in range(8)]  # E NE N NW W SW S SE
 
 # Driving rules, from the owner's experience and the guides linked in docs/tracks.md
 LANE_CHANGE_GAP = 3        # u of straight between any curve and a lane change, on both sides
 MAX_RUN_INTO_CURVE_1 = 14  # u: a longer straight must end in curve 2
+MAX_GAP_MM = 4.0           # diagonals do not always close exactly; the joints take up a few mm
 
 OWNED = {"Standard straight, 342 mm": 40, "1/3 straight, 114 mm": 14, "Start piece on the Control Unit, 114 mm": 2,
          "Curve 1/90": 24, "Curve 1/45": 8, "Curve 2/45": 4, "Banked curve 2/45": 4,
@@ -51,7 +60,8 @@ OWNED = {"Standard straight, 342 mm": 40, "1/3 straight, 114 mm": 14, "Start pie
 
 
 def walk(codes, start=(0.0, 0.5), heading=0):
-    """Returns segments [(code, kind, data)], end position, end heading."""
+    """heading counts in steps of 45 degrees from east, anticlockwise.
+    Returns segments [(code, kind, data)], end position, end heading."""
     x, y = start
     h = heading
     segs = []
@@ -63,12 +73,14 @@ def walk(codes, start=(0.0, 0.5), heading=0):
             segs.append((c, "s", (x, y, nx, ny)))
             x, y = nx, ny
         else:
-            left = c in ("L", "l", "L2", "B2L", "L3")
-            nh = (h + (1 if left else -1)) % 4
-            sx, sy = DIRS[(h + 1) % 4] if left else DIRS[(h - 1) % 4]
-            cx, cy = x + sx * size, y + sy * size
-            nx, ny = x + dx * size + sx * size, y + dy * size + sy * size
-            segs.append((c, "c", (x, y, nx, ny, cx, cy, size, left)))
+            left = c in LEFT
+            steps = 1 if c in HALF else 2
+            sg = 1 if left else -1
+            cx, cy = x - sg * dy * size, y + sg * dx * size      # centre lies beside the car
+            nh = (h + sg * steps) % 8
+            ex, ey = DIRS[nh]
+            nx, ny = cx + sg * ey * size, cy - sg * ex * size
+            segs.append((c, "c", (x, y, nx, ny, cx, cy, size, left, math.radians(45 * steps))))
             x, y, h = nx, ny, nh
     return segs, (x, y), h
 
@@ -85,15 +97,15 @@ def samples(segs):
                 pts.append((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, dist + t * math.hypot(x1 - x0, y1 - y0), c))
             dist += math.hypot(x1 - x0, y1 - y0)
         else:
-            x0, y0, x1, y1, cx, cy, r, left = d
+            x0, y0, x1, y1, cx, cy, r, left, ang = d
             a0 = math.atan2(y0 - cy, x0 - cx)
-            sweep = math.pi / 2 * (1 if left else -1)
-            n = max(4, int(r * math.pi / 2 / 0.25))
+            sweep = ang * (1 if left else -1)
+            n = max(3, int(r * ang / 0.25))
             for i in range(n):
                 t = i / n
                 a = a0 + sweep * t
-                pts.append((cx + r * math.cos(a), cy + r * math.sin(a), dist + t * r * math.pi / 2, c))
-            dist += r * math.pi / 2
+                pts.append((cx + r * math.cos(a), cy + r * math.sin(a), dist + t * r * ang, c))
+            dist += r * ang
     return pts, dist
 
 
@@ -120,7 +132,7 @@ def housing_rect(tracks, housing):
 
 def check(name, tracks, area_mm, housing):
     """tracks: list of (codes, start, heading, mirror). Returns report dict; exits on a geometry error."""
-    all_pts, lengths, counts = [], [], {}
+    all_pts, lengths, counts, gaps = [], [], {}, []
     for ti, (codes, _, _, _) in enumerate(tracks):
         i = codes.index("T")
         for nb in (codes[i - 1], codes[(i + 1) % len(codes)]):
@@ -148,7 +160,9 @@ def check(name, tracks, area_mm, housing):
             run = []
     for ti, (codes, start, heading, mirror) in enumerate(tracks):
         segs, end, h = walk(codes, start, heading)
-        if abs(end[0] - start[0]) > 1e-6 or abs(end[1] - start[1]) > 1e-6 or h != heading:
+        gap = math.hypot(end[0] - start[0], end[1] - start[1]) * U
+        gaps.append(gap)
+        if gap > MAX_GAP_MM or h != heading:
             sys.exit(f"{name}: track {ti} does not close: ends at {end} heading {h}, started {start} heading {heading}")
         pts, length = samples(segs)
         lengths.append(length * U)
@@ -194,7 +208,7 @@ def check(name, tracks, area_mm, housing):
     d = (max(ys) - min(ys) + 1) * U
     if w > area_mm[0] + 1 or d > area_mm[1] + 1:
         sys.exit(f"{name}: needs {w:.0f} x {d:.0f} mm, area is {area_mm[0]} x {area_mm[1]} mm")
-    return {"size": (w, d), "longest": longest * U, "lengths": lengths, "counts": counts, "box": (min(xs), min(ys), max(xs), max(ys)), "housing": hp}
+    return {"size": (w, d), "gap": max(gaps), "longest": longest * U, "lengths": lengths, "counts": counts, "box": (min(xs), min(ys), max(xs), max(ys)), "housing": hp}
 
 
 def svg(name, tracks, rep, path):
@@ -216,7 +230,7 @@ def svg(name, tracks, rep, path):
                     xa, ya, xb, yb = d
                     geo = f'M{X(xa):.1f} {Y(ya):.1f} L{X(xb):.1f} {Y(yb):.1f}'
                 else:
-                    xa, ya, xb, yb, cx, cy, r, left = d
+                    xa, ya, xb, yb, cx, cy, r, left, _ = d
                     sweep = (0 if left else 1) if sg == 1 else (1 if left else 0)
                     geo = f'M{X(xa):.1f} {Y(ya):.1f} A{r * px:.1f} {r * px:.1f} 0 0 {sweep} {X(xb):.1f} {Y(yb):.1f}'
                 if layer == "road":
@@ -279,12 +293,11 @@ gp = rep_codes("s", "T", ("S", 5), "D", "S", "S", "L2", "L2", "S", "WL", "S", "R
 LAYOUTS.append(("2-twin-grand-prix", "Twin grand prix",
                 "Like the speedway, with a 3.1 m main straight and a tight four-corner section before the start. The short straights inside that section let the car settle between the corners.", twin(gp), (0, "L")))
 
-# 3. Twin figure eight: each track crosses itself on a junction. No bridge needed.
-f8 = rep_codes("s", "T", "S", "S", "R", "R", "S", "D", "s", "X", "S", "WR", "S", "L2", "L2", "S", "WL", "S", "L", "S", "Xc", "s", "R")
-f8b = [{"L2": "B2L"}.get(c, c) for c in f8]
+# 3. Twin figure eight: the two ways cross diagonally on a junction. No bridge needed.
+f8 = rep_codes("s", "T", "S", "S", "S", "l1", "X", "r1", "S", "WL", "S", "R", "R", "S", "D", "S", "r1", "s", "Xc", "s", "l1", "S", "WR", "S", "s", "L", "L")
 LAYOUTS.append(("3-twin-figure-eight", "Twin figure eight",
-                "Each track crosses itself on a junction, so left and right turns even out and no bridge is needed. Cars can collide on the crossing. The guides advise against junctions for that reason, so build this one for fun, not for a championship. The 2.4 m straight through the junction ends in a wide curve 2 bend.",
-                [(f8, (0.0, 0.5), 2, False), (f8b, (0.0, 0.5), 2, True)], (0, "R")))
+                "Each track is a lying eight. The two ways cross diagonally on a junction, so left and right turns even out and no bridge is needed. Cars can collide on the crossing. The guides advise against junctions for that reason, so build this one for fun, not for a championship. Uses all eight curve 1/45.",
+                twin(f8), (0, "L")))
 
 # 4. Four-lane oval: curve 1 inside, curve 2 outside, one end banked. Short straights, for beginners.
 inner = rep_codes("s", "T", "S", "D", "S", "L", "L", "s", "S", "WL", "S", "s", "L", "L")
@@ -294,26 +307,42 @@ LAYOUTS.append(("4-four-lane-oval", "Four-lane oval",
                 [(inner, (0.0, 1.5), 0, False), (outer, (0.0, 0.5), 0, False)], (1, "R")))
 
 # 5. One long 2-lane track for all cars (DIGITAL: up to 6 cars share two lanes).
-long2 = rep_codes("s", "T", "S", "S", "D", ("S", 3), "B2L", "B2L", "S", "WL", "S", "S", "s", "R", "R", "S", "WR", "S", "L", "L",
-                  "S", "WL", "S", "R", "R", "S", "WR", "S", "S", "s", "L", "L", "S", "S", "D", ("S", 3), "s", "s", "L2", ("S", 4), "L2")
+long2 = rep_codes("s", "T", "S", "S", "D", ("S", 3), "B2L", "B2L",
+                  "S", "WL", "S", "r1", "S", "l1", "S", "s", "R", "R",
+                  "S", "s", "r1", "S", "l1", "S", "WR", "S", "L", "L",
+                  "S", "WL", "S", "r1", "S", "l1", "S", "s", "R", "R",
+                  "S", "s", "r1", "S", "l1", "S", "WR", "S", "L", "S", "L",
+                  "S", "S", "D", ("S", 3), "s", "s", "L2", ("S", 5), "L2")
 LAYOUTS.append(("5-long-two-lane", "Long two-lane track",
-                "One track for all cars, using one start piece. Six rows. The two 2.4 m straights end in curve 2, one of them in the banked 180 degree bend. The four short rows between them end in hairpins and carry one single lane change each.",
+                "One track for all cars, using one start piece. Two 2.4 m straights end in curve 2, one of them in the banked 180 degree bend. The four rows between them each step sideways over a diagonal, so the infield is a band of S-bends between hairpins.",
                 [(long2, (0.0, 0.5), 0, False)], (0, "L")))
 
+# 6. Big figure eight: one round loop of curve 1/45, one wide banked loop, diagonal crossing.
+big8 = rep_codes("s", "T", "S", "D", "S", "S", "l2", "s", "X", "S", "r1", "S", "WL", "S", "r1", "S", "r1", "r1", "S", "r1", "S", "WR", "S", "r1", "S", "s", "Xc", "s", "s",
+                 "l2", "S", "S", "D", "S", "s", "s", "B2L", "B2L")
+LAYOUTS.append(("6-big-figure-eight", "Big figure eight",
+                "One track for all cars. The left loop runs through the banked 180 degree bend, the right loop is a five-sided ring of curve 1/45. The two ways cross diagonally on a junction, so mind the crossing.",
+                [(big8, (0.0, 0.5), 0, False)], (0, "L")))
 
-# 6. Needs 8 more curve 2/45: wide bends at both ends of both tracks.
+# 7. Twin hexagon: both ends are 45 + 90 + 45 degrees with diagonals between.
+hexa = rep_codes("s", "T", "S", "D", "S", "l1", "S", "L", "S", "l1", "s", "S", "WL", "S", "s", "l1", "S", "L", "S", "l1")
+LAYOUTS.append(("7-twin-hexagon", "Twin hexagon",
+                "Two mirrored six-cornered tracks. Each end is a 45, a 90 and a 45 degree curve with diagonal straights between, so no corner follows a long straight. Uses all eight curve 1/45.",
+                twin(hexa), (0, "L")))
+
+# 8. Needs 8 more curve 2/45: wide bends at both ends of both tracks.
 wide = rep_codes("s", "T", ("S", 5), "D", "S", "S", "L2", "L2", "S", "S", "WL", "S", "S", "WR", "S", "S", "s", "L2", "L2")
 wide_b = list(wide)
 wide_b[wide_b.index("L2")] = "B2L"
 wide_b[wide_b.index("L2")] = "B2L"
-LAYOUTS.append(("6-twin-wide-oval", "Twin wide oval (needs 8 more curve 2/45)",
+LAYOUTS.append(("8-twin-wide-oval", "Twin wide oval (needs 8 more curve 2/45)",
                 "To buy: 8 x curve 2/45 (20061617). Two mirrored ovals with curve 2 at both ends, so both 3.1 m straights end in a wide bend. One bend of the second track is banked. Fast and easy to drive, with all four lanes side by side on the start straight.",
                 [(wide, (0.0, 0.5), 0, False), (wide_b, (0.0, 0.5), 0, True)], (0, "L")))
 
-# 7. Needs 4 more curve 2/45 and 8 curve 3/45: all four lanes side by side for the whole lap.
+# 9. Needs 4 more curve 2/45 and 8 curve 3/45: all four lanes side by side for the whole lap.
 in4 = rep_codes("s", "T", ("S", 5), "D", "S", "S", "L2", "L2", "S", "S", "WL", "S", "S", "WR", "S", "S", "s", "L2", "L2")
 out4 = [{"L2": "L3"}.get(c, c) for c in in4]
-LAYOUTS.append(("7-wide-four-lane-oval", "Wide four-lane oval (needs 4 more curve 2/45 and 8 curve 3/45)",
+LAYOUTS.append(("9-wide-four-lane-oval", "Wide four-lane oval (needs 4 more curve 2/45 and 8 curve 3/45)",
                 "To buy: 4 x curve 2/45 (20061617) and 8 x curve 3/45 (20061645). All four lanes run side by side for the whole lap, like a club track. The inner track uses curve 2, the outer track curve 3. The outer lap is 716 mm longer, so swap tracks between heats. Check the angle printed under the curve 3 pieces first: Carrera's page says 30 degrees in one place, and then the bends need 12 pieces.",
                 [(in4, (0.0, 1.5), 0, False), (out4, (0.0, 0.5), 0, False)], (1, "R")))
 
@@ -331,7 +360,7 @@ script to change it.
 Colours in the drawings: red = start piece with driving direction, orange =
 double lane change, yellow = single lane change, violet = junction, blue =
 curve 2, green = banked curve 2, pink = curve 3, grey = a 90 degree bend made of two curve
-1/45 pieces, black = standard pieces. White marks show the piece joints.
+1/45 pieces or a single curve 1/45, black = standard pieces. White marks show the piece joints.
 
 Every layout has at least a 1/3 straight before and after the start piece.
 A curve does not fit there, because the Control Unit housing is in the way.
@@ -384,8 +413,9 @@ the British Slot Car Racing Association and the
 - Cars come off at the corner entry (braking too late) and at the corner exit
   (full power too early), then slide on along the next straight. Keep those
   places free and within reach.
-- Nobody reaches further than about 1.2 m. Every layout here is at most
-  205 cm deep, so each spot is within 103 cm of a long side.
+- Nobody reaches further than about 1.2 m. The layouts here are at most
+  205 cm deep, so each spot is within 103 cm of a long side. The long
+  two-lane track is 239 cm deep and sits right at that limit.
 - Stand where you see every corner. You do not need to see the car on the
   parts you drive at full power.
 - Bridges go over a straight, away from corners, and not over a braking

@@ -88,5 +88,5 @@
 <path d="M15.6 48.1 A32.5 32.5 0 0 0 48.1 80.6" stroke="#f3f4f1" stroke-width="1" stroke-dasharray="1 0" fill="none" opacity=".55"/>
 <path d="M61.1 80.6 L74.1 80.6" stroke="#fff" stroke-width="2.2" marker-end="url(#a)"/>
 <polygon points="48.1,87.1 87.1,87.1 87.1,106.6 48.1,106.6" fill="#8a929b" stroke="#5d6670" stroke-width="1"/>
-<text x="67.6" y="99.8" font-family="sans-serif" font-size="9" fill="#fff" text-anchor="middle">CU</text>
+<text x="67.6" y="99.9" font-family="sans-serif" font-size="9" fill="#fff" text-anchor="middle">CU</text>
 </svg>
