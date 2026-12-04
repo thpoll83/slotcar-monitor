@@ -51,7 +51,11 @@ result:"Ergebnis",lapUnit:"Rd.",none:"kein Rekord"},
 en:{driver:"Driver",laps:"Laps",last:"Last",best:"Best",gap:"Gap",pits:"Pits",lap:"Lap",
 practice:"Practice",finish:"Finish!",paused:"Paused",ready:"Get ready ...",fs:"False start!",cuOk:"CU connected",
 cuOff:"CU not connected",record:"Track record",newRecord:"New track record",idle:"No race running",
-result:"Result",lapUnit:"lap",none:"no record"}};
+result:"Result",lapUnit:"lap",none:"no record"},
+ko:{driver:"드라이버",laps:"랩",last:"최근",best:"최고",gap:"차이",pits:"피트",lap:"랩",
+practice:"연습",finish:"피니시!",paused:"일시정지",ready:"준비 ...",fs:"부정 출발!",cuOk:"CU 연결됨",
+cuOff:"CU 연결 안 됨",record:"트랙 기록",newRecord:"새 트랙 기록",idle:"진행 중인 레이스 없음",
+result:"결과",lapUnit:"랩",none:"기록 없음"}};
 const COLORS=["#e53935","#1e88e5","#fdd835","#43a047","#fb8c00","#eceff1"];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));

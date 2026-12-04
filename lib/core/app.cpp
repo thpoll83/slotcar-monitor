@@ -118,7 +118,7 @@ size_t appStateJson(char* out, size_t n) {
   const char* mode = app.sessionMode == MODE_PRACTICE ? "practice"
                      : app.sessionMode == MODE_LAPS ? "laps" : "time";
   APPEND("{\"lang\":\"%s\",\"cu\":%s,\"active\":%s,\"phase\":\"%s\",\"mode\":\"%s\"",
-         i18nLang() == LANG_EN ? "en" : "de", app.link.connected(app.nowMs) ? "true" : "false",
+         i18nCode(), app.link.connected(app.nowMs) ? "true" : "false",
          app.sessionActive ? "true" : "false", phaseName(r.phase()), mode);
   APPEND(",\"lights\":%u,\"elapsed\":%lu,\"lapTarget\":%u,\"timeLimit\":%lu,\"leaderLaps\":%u",
          unsigned(r.lights()), (unsigned long)r.elapsedMs(app.nowMs), unsigned(r.lapTarget()),

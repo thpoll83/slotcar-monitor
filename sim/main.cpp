@@ -96,7 +96,9 @@ static void countdown() {
 }
 
 int main(int argc, char** argv) {
-  uint8_t lang = argc > 1 && !strcmp(argv[1], "en") ? LANG_EN : LANG_DE;
+  uint8_t lang = LANG_DE;
+  if (argc > 1 && !strcmp(argv[1], "en")) lang = LANG_EN;
+  if (argc > 1 && !strcmp(argv[1], "ko")) lang = LANG_KO;
   lv_init();
   static lv_disp_draw_buf_t draw;
   static lv_color_t buf[W * 40];
@@ -123,7 +125,7 @@ int main(int argc, char** argv) {
   snprintf(c.wifiSsid, sizeof c.wifiSsid, "FRITZ!Box 7590");
   appInit(&platform, cuWrite);
   uiInit();
-  std::string sfx = lang == LANG_EN ? "_en" : "";
+  std::string sfx = lang == LANG_EN ? "_en" : lang == LANG_KO ? "_ko" : "";
   auto name = [&](const char* n) { static std::string s; s = n + sfx; return s.c_str(); };
 
   shot(name("01_home"));

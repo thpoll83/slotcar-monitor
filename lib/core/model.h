@@ -7,7 +7,7 @@ static const int MAX_TRACKS = 8;
 static const int MAX_SLOTS = 6;   // hand controllers 1..6
 static const int NAME_LEN = 14;   // characters, without terminator
 
-enum Lang : uint8_t { LANG_DE = 0, LANG_EN = 1, LANG_COUNT };
+enum Lang : uint8_t { LANG_DE = 0, LANG_EN = 1, LANG_KO = 2, LANG_COUNT };
 enum RaceMode : uint8_t { MODE_PRACTICE = 0, MODE_LAPS = 1, MODE_TIME = 2 };
 
 struct Driver {

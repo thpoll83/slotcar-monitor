@@ -10,7 +10,6 @@
 LV_FONT_DECLARE(font_ui_14)
 LV_FONT_DECLARE(font_ui_18)
 LV_FONT_DECLARE(font_ui_24)
-LV_FONT_DECLARE(font_ui_40)
 
 namespace {
 
@@ -905,9 +904,9 @@ void uiShowSettings() {
   const int RW = W - 12;
 
   lv_obj_t* r = settingRow(col, S_LANGUAGE);
-  static const char* const names[LANG_COUNT] = {"Deutsch", "English"};
+  static const char* const names[LANG_COUNT] = {"Deutsch", "English", "한국어"};
   for (int i = 0; i < LANG_COUNT; i++) {
-    button(r, names[i], RW - 232 + i * 116, 5, 110, 36,
+    button(r, names[i], RW - 312 + i * 104, 5, 98, 36,
            [](lv_event_t* e) {
              app.cfg.lang = uint8_t(asInt(lv_event_get_user_data(e)));
              i18nSetLang(app.cfg.lang);
