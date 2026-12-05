@@ -12,12 +12,27 @@
 LV_FONT_DECLARE(font_ui_14)
 LV_FONT_DECLARE(font_ui_18)
 LV_FONT_DECLARE(font_ui_24)
+LV_FONT_DECLARE(font_icons_44)
 
 namespace {
 
 const int W = 480;
 const int H = 320;
-const int HEADER_H = 40;
+const int HEADER_H = 50;
+// Buttons are at least 42 pixels high (6.4 mm on this panel), and a tap up to
+// TAP_MARGIN pixels outside a button still counts.
+const int BTN_H = 42;
+const int TAP_MARGIN = 6;
+
+// Home screen icons in font_icons_44 (Font Awesome code points).
+#define ICON_FLAG "\xEF\x84\x9E"
+#define ICON_STOPWATCH "\xEF\x8B\xB2"
+#define ICON_TROPHY "\xEF\x82\x91"
+#define ICON_COMPASS "\xEF\x95\xA8"
+#define ICON_DRIVER "\xEF\x93\xBB"
+#define ICON_ROAD "\xEF\x80\x98"
+#define ICON_WIFI "\xEF\x87\xAB"
+#define ICON_COG "\xEF\x80\x93"
 
 const uint32_t COL_BG = 0x0f1318;
 const uint32_t COL_PANEL = 0x1b222b;
@@ -119,6 +134,7 @@ lv_obj_t* button(lv_obj_t* parent, const char* text, int x, int y, int w, int h,
   lv_obj_set_style_shadow_width(b, 0, 0);
   lv_obj_set_style_radius(b, 10, 0);
   lv_obj_set_style_pad_all(b, 0, 0);
+  lv_obj_set_ext_click_area(b, TAP_MARGIN);
   if (cb) lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, user);
   lv_obj_t* l = lv_label_create(b);
   lv_label_set_text(l, text);
@@ -155,7 +171,7 @@ lv_obj_t* passive(lv_obj_t* o) {
 lv_obj_t* header(lv_obj_t* scr, const char* title, lv_event_cb_t back) {
   lv_obj_t* bar = panel(scr, 0, 0, W, HEADER_H, COL_PANEL);
   lv_obj_set_style_radius(bar, 0, 0);
-  button(bar, LV_SYMBOL_LEFT, 4, 3, 48, 34, back);
+  button(bar, LV_SYMBOL_LEFT, 4, 4, 68, BTN_H, back);
   lv_obj_t* t = label(bar, title, &font_ui_18, COL_TEXT, 0, 0);
   lv_obj_align(t, LV_ALIGN_CENTER, 0, 0);
   return bar;
@@ -176,7 +192,7 @@ lv_obj_t* column(lv_obj_t* scr, int top = HEADER_H) {
   return c;
 }
 
-lv_obj_t* row(lv_obj_t* col, int h = 46) {
+lv_obj_t* row(lv_obj_t* col, int h = 54) {
   lv_obj_t* r = lv_obj_create(col);
   lv_obj_set_size(r, W - 12, h);
   lv_obj_set_style_bg_color(r, C(COL_PANEL), 0);
@@ -308,32 +324,34 @@ void homeRefresh() {
   lv_label_set_text(home.net, buf);
 }
 
-// App icon with its name below. Eight of them fill the home screen, 4 x 2.
+// Tile with a racing icon and its name. Eight of them fill the home screen,
+// 4 x 2.
 void tile(lv_obj_t* scr, int index, const char* icon, StrId text, lv_event_cb_t cb, uint32_t top,
-          uint32_t bottom) {
-  const int cellW = W / 4, size = 84;
-  int x = (index % 4) * cellW + (cellW - size) / 2;
-  int y = 42 + (index / 4) * 126;
+          uint32_t bottom, uint32_t ink = COL_TEXT) {
+  const int cellW = W / 4, tw = 112, th = 120;
   lv_obj_t* b = lv_btn_create(scr);
-  lv_obj_set_pos(b, x, y);
-  lv_obj_set_size(b, size, size);
+  lv_obj_set_pos(b, (index % 4) * cellW + (cellW - tw) / 2, 36 + (index / 4) * (th + 6));
+  lv_obj_set_size(b, tw, th);
   lv_obj_set_style_bg_color(b, C(top), 0);
   lv_obj_set_style_bg_grad_color(b, C(bottom), 0);
   lv_obj_set_style_bg_grad_dir(b, LV_GRAD_DIR_VER, 0);
-  lv_obj_set_style_radius(b, 22, 0);
+  lv_obj_set_style_radius(b, 16, 0);
   lv_obj_set_style_shadow_width(b, 0, 0);
-  // The icon shrinks a little while a finger is on it.
+  lv_obj_set_style_pad_all(b, 0, 0);
+  // The tile shrinks a little while a finger is on it.
   lv_obj_set_style_transform_width(b, -3, LV_STATE_PRESSED);
   lv_obj_set_style_transform_height(b, -3, LV_STATE_PRESSED);
   lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, nullptr);
   lv_obj_t* i = lv_label_create(b);
   lv_label_set_text(i, icon);
-  lv_obj_set_style_text_font(i, &lv_font_montserrat_40, 0);
-  lv_obj_set_style_text_color(i, C(COL_TEXT), 0);
-  lv_obj_center(i);
-  lv_obj_t* l = cell(scr, &font_ui_14, COL_TEXT, (index % 4) * cellW, y + size + 6, cellW,
-                     LV_TEXT_ALIGN_CENTER);
+  lv_obj_set_style_text_font(i, &font_icons_44, 0);
+  lv_obj_set_style_text_color(i, C(ink), 0);
+  lv_obj_align(i, LV_ALIGN_CENTER, 0, -14);
+  lv_obj_t* l = lv_label_create(b);
   lv_label_set_text(l, T(text));
+  lv_obj_set_style_text_font(l, &font_ui_14, 0);
+  lv_obj_set_style_text_color(l, C(ink), 0);
+  lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -10);
 }
 
 }  // namespace
@@ -356,22 +374,22 @@ void uiShowHome() {
   home.cuDot = panel(bar, 0, 0, 10, 10, COL_ACCENT);
   lv_obj_set_style_radius(home.cuDot, LV_RADIUS_CIRCLE, 0);
 
-  tile(scr, 0, LV_SYMBOL_PLAY, S_RACE, [](lv_event_t*) { uiShowSetup(true); }, 0xff5a4d, 0xc40500);
-  tile(scr, 1, LV_SYMBOL_LOOP, S_PRACTICE, [](lv_event_t*) { uiShowSetup(false); }, 0x42a5f5, 0x1257b0);
-  tile(scr, 2, LV_SYMBOL_LIST, S_RECORDS, [](lv_event_t*) { uiShowRecords(); }, 0xb86bff, 0x6a1b9a);
-  tile(scr, 3, LV_SYMBOL_IMAGE, S_LAYOUTS, [](lv_event_t*) { uiShowLayouts(); }, 0x35d0b4, 0x0f8a78);
-  tile(scr, 4, LV_SYMBOL_EDIT, S_DRIVERS, [](lv_event_t*) { uiShowDrivers(); }, 0xffa73d, 0xd96a00);
-  tile(scr, 5, LV_SYMBOL_SHUFFLE, S_TRACKS, [](lv_event_t*) { uiShowTracks(); }, 0x5fd068, 0x1f8a3a);
-  tile(scr, 6, LV_SYMBOL_WIFI, S_WIFI,
+  tile(scr, 0, ICON_FLAG, S_RACE, [](lv_event_t*) { uiShowSetup(true); }, 0xf0291f, 0xb80500);
+  tile(scr, 1, ICON_STOPWATCH, S_PRACTICE, [](lv_event_t*) { uiShowSetup(false); }, 0xf58a1f, 0xc85e00);
+  tile(scr, 2, ICON_TROPHY, S_RECORDS, [](lv_event_t*) { uiShowRecords(); }, 0xffd22e, 0xe0a800, 0x16191d);
+  tile(scr, 3, ICON_COMPASS, S_LAYOUTS, [](lv_event_t*) { uiShowLayouts(); }, 0x5d6875, 0x3a444f);
+  tile(scr, 4, ICON_DRIVER, S_DRIVERS, [](lv_event_t*) { uiShowDrivers(); }, 0xd9401a, 0x9c2a08);
+  tile(scr, 5, ICON_ROAD, S_TRACKS, [](lv_event_t*) { uiShowTracks(); }, 0x4a5561, 0x2c343d);
+  tile(scr, 6, ICON_WIFI, S_WIFI,
        [](lv_event_t*) {
          wifiFromSettings = false;
          uiShowWifi();
        },
-       0x4fc3f7, 0x0277bd);
-  tile(scr, 7, LV_SYMBOL_SETTINGS, S_SETTINGS, [](lv_event_t*) { uiShowSettings(); }, 0x9aa4af, 0x4a5561);
+       0xc9cfd6, 0x8f99a4, 0x16191d);
+  tile(scr, 7, ICON_COG, S_SETTINGS, [](lv_event_t*) { uiShowSettings(); }, 0x6f7a86, 0x48525d);
 
   // Address of the live view in the browser.
-  home.net = cell(scr, &font_ui_14, COL_DIM, 0, H - 22, W, LV_TEXT_ALIGN_CENTER);
+  home.net = cell(scr, &font_ui_14, COL_DIM, 0, H - 26, W, LV_TEXT_ALIGN_CENTER);
   homeRefresh();
   show(scr, SCR_HOME);
 }
@@ -491,7 +509,7 @@ void listDelete(int i) {
 void showList() {
   lv_obj_t* scr = newScreen();
   lv_obj_t* bar = header(scr, T(listIsTracks ? S_TRACKS : S_DRIVERS), backHome);
-  button(bar, LV_SYMBOL_PLUS, W - 60, 3, 56, 34,
+  button(bar, LV_SYMBOL_PLUS, W - 72, 4, 68, BTN_H,
          [](lv_event_t*) {
            if (listCount() >= listMax()) {
              note(T(S_LIST_FULL), COL_WARN);
@@ -507,13 +525,13 @@ void showList() {
     lv_obj_t* r = row(col);
     lv_obj_t* l = label(r, listName(i), &font_ui_18, COL_TEXT, 14, 0);
     lv_obj_align(l, LV_ALIGN_LEFT_MID, 14, 0);
-    button(r, LV_SYMBOL_EDIT, W - 12 - 116, 5, 52, 36,
+    button(r, LV_SYMBOL_EDIT, W - 12 - 136, 6, 62, BTN_H,
            [](lv_event_t* e) {
              listEditIndex = asInt(lv_event_get_user_data(e));
              editText(T(S_NAME), listName(listEditIndex), NAME_LEN, false, listNameDone, showList);
            },
            asPtr(i));
-    button(r, LV_SYMBOL_TRASH, W - 12 - 58, 5, 52, 36,
+    button(r, LV_SYMBOL_TRASH, W - 12 - 68, 6, 62, BTN_H,
            [](lv_event_t* e) { confirm(T(S_DELETE_CONFIRM), listDelete, asInt(lv_event_get_user_data(e))); },
            asPtr(i));
   }
@@ -616,18 +634,18 @@ void uiShowSetup(bool race) {
   y += 48;
 
   if (race) {
-    setup.btnLaps = button(scr, T(S_LAPS), 10, y, 100, 40, [](lv_event_t*) {
+    setup.btnLaps = button(scr, T(S_LAPS), 10, y, 100, BTN_H, [](lv_event_t*) {
       app.cfg.raceMode = MODE_LAPS;
       setupRefreshMode();
     });
-    setup.btnTime = button(scr, T(S_TIME), 116, y, 100, 40, [](lv_event_t*) {
+    setup.btnTime = button(scr, T(S_TIME), 116, y, 100, BTN_H, [](lv_event_t*) {
       app.cfg.raceMode = MODE_TIME;
       setupRefreshMode();
     });
-    lv_obj_t* minus = button(scr, LV_SYMBOL_MINUS, 246, y, 52, 40, setupStep, asPtr(-1));
+    lv_obj_t* minus = button(scr, LV_SYMBOL_MINUS, 236, y, 62, BTN_H, setupStep, asPtr(-1));
     lv_obj_add_event_cb(minus, setupStep, LV_EVENT_LONG_PRESSED_REPEAT, asPtr(-1));
-    setup.value = cell(scr, &font_ui_18, COL_TEXT, 300, y + 9, 116, LV_TEXT_ALIGN_CENTER);
-    lv_obj_t* plus = button(scr, LV_SYMBOL_PLUS, 418, y, 52, 40, setupStep, asPtr(1));
+    setup.value = cell(scr, &font_ui_18, COL_TEXT, 300, y + 10, 106, LV_TEXT_ALIGN_CENTER);
+    lv_obj_t* plus = button(scr, LV_SYMBOL_PLUS, 408, y, 62, BTN_H, setupStep, asPtr(1));
     lv_obj_add_event_cb(plus, setupStep, LV_EVENT_LONG_PRESSED_REPEAT, asPtr(1));
     setupRefreshMode();
     y += 48;
@@ -1032,20 +1050,20 @@ void uiShowLayouts() {
   const LayoutInfo& li = kLayouts[layoutIndex];
   lv_obj_t* scr = newScreen();
   lv_obj_t* bar = header(scr, "", backHome);
-  lv_obj_t* title = cell(bar, &font_ui_18, COL_TEXT, 60, 9, 200, LV_TEXT_ALIGN_CENTER);
+  lv_obj_t* title = cell(bar, &font_ui_18, COL_TEXT, 76, 13, 160, LV_TEXT_ALIGN_CENTER);
   lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);
-  lv_obj_set_size(title, 204, 24);
+  lv_obj_set_size(title, 160, 24);
   lv_label_set_text(title, li.name);
-  button(bar, layoutShowParts ? LV_SYMBOL_IMAGE : LV_SYMBOL_LIST, W - 214, 3, 48, 34,
+  button(bar, layoutShowParts ? LV_SYMBOL_IMAGE : LV_SYMBOL_LIST, W - 240, 4, 58, BTN_H,
          [](lv_event_t*) {
            layoutShowParts = !layoutShowParts;
            uiShowLayouts();
          },
          nullptr, layoutShowParts ? COL_ACCENT : COL_PANEL2);
-  button(bar, LV_SYMBOL_LEFT, W - 160, 3, 44, 34, layoutStep, asPtr(-1));
-  lv_obj_t* pos = cell(bar, &font_ui_14, COL_DIM, W - 114, 11, 62, LV_TEXT_ALIGN_CENTER);
+  button(bar, LV_SYMBOL_LEFT, W - 176, 4, 56, BTN_H, layoutStep, asPtr(-1));
+  lv_obj_t* pos = cell(bar, &font_ui_14, COL_DIM, W - 118, 16, 56, LV_TEXT_ALIGN_CENTER);
   lv_label_set_text_fmt(pos, "%d / %d", layoutIndex + 1, int(LAYOUT_COUNT));
-  button(bar, LV_SYMBOL_RIGHT, W - 50, 3, 44, 34, layoutStep, asPtr(1));
+  button(bar, LV_SYMBOL_RIGHT, W - 60, 4, 56, BTN_H, layoutStep, asPtr(1));
 
   if (layoutShowParts) {
     lv_obj_t* box = panel(scr, 6, HEADER_H + 4, LAYOUT_VIEW_W, LAYOUT_VIEW_H, COL_PANEL);
@@ -1084,16 +1102,16 @@ void uiShowRecords() {
   char buf[48];
   for (int i = 0; i < app.cfg.trackCount; i++) {
     const Track& t = app.cfg.tracks[i];
-    lv_obj_t* r = row(col, 52);
-    label(r, t.name, &font_ui_18, COL_TEXT, 12, 4);
+    lv_obj_t* r = row(col, 56);
+    label(r, t.name, &font_ui_18, COL_TEXT, 12, 6);
     if (t.recordMs) {
       char lap[16];
       fmtLap(lap, sizeof lap, t.recordMs);
       snprintf(buf, sizeof buf, "%s", t.recordBy);
-      label(r, buf, &font_ui_14, COL_DIM, 12, 28);
+      label(r, buf, &font_ui_14, COL_DIM, 12, 31);
       lv_obj_t* l = label(r, lap, &font_ui_24, COL_BEST, 0, 0);
-      lv_obj_align(l, LV_ALIGN_RIGHT_MID, -76, 0);
-      button(r, LV_SYMBOL_TRASH, W - 12 - 60, 7, 52, 38,
+      lv_obj_align(l, LV_ALIGN_RIGHT_MID, -82, 0);
+      button(r, LV_SYMBOL_TRASH, W - 12 - 68, 7, 62, BTN_H,
              [](lv_event_t* e) {
                confirm(T(S_RESET_CONFIRM),
                        [](int idx) {
@@ -1107,7 +1125,7 @@ void uiShowRecords() {
              },
              asPtr(i));
     } else {
-      label(r, T(S_NO_RECORD), &font_ui_14, COL_DIM, 12, 28);
+      label(r, T(S_NO_RECORD), &font_ui_14, COL_DIM, 12, 31);
     }
   }
   show(scr, SCR_RECORDS);
@@ -1120,7 +1138,7 @@ enum { TAB_RACE, TAB_SYSTEM, TAB_LANGUAGE, TAB_ABOUT, TAB_COUNT };
 int settingsTab = TAB_RACE;
 lv_obj_t* settingsMinLap = nullptr;
 
-lv_obj_t* settingRow(lv_obj_t* col, const char* title, int h = 46) {
+lv_obj_t* settingRow(lv_obj_t* col, const char* title, int h = 54) {
   lv_obj_t* r = row(col, h);
   lv_obj_t* l = label(r, title, &font_ui_18, COL_TEXT, 12, 0);
   lv_obj_align(l, LV_ALIGN_LEFT_MID, 12, 0);
@@ -1152,15 +1170,17 @@ void settingsBack(lv_event_t*) {
 void tabRace(lv_obj_t* col) {
   const int RW = W - 12;
   lv_obj_t* r = settingRow(col, T(S_MIN_LAP));
-  button(r, LV_SYMBOL_MINUS, RW - 232, 5, 52, 36, minLapStep, asPtr(-1));
-  settingsMinLap = cell(r, &font_ui_18, COL_TEXT, RW - 176, 12, 114, LV_TEXT_ALIGN_CENTER);
+  button(r, LV_SYMBOL_MINUS, RW - 250, 6, 62, BTN_H, minLapStep, asPtr(-1));
+  settingsMinLap = cell(r, &font_ui_18, COL_TEXT, RW - 184, 16, 112, LV_TEXT_ALIGN_CENTER);
   lv_label_set_text_fmt(settingsMinLap, "%u.%u s", unsigned(app.cfg.minLapMs / 1000),
                         unsigned(app.cfg.minLapMs % 1000 / 100));
-  button(r, LV_SYMBOL_PLUS, RW - 58, 5, 52, 36, minLapStep, asPtr(1));
+  button(r, LV_SYMBOL_PLUS, RW - 68, 6, 62, BTN_H, minLapStep, asPtr(1));
 
   r = settingRow(col, T(S_SHOW_FUEL));
   lv_obj_t* sw = lv_switch_create(r);
-  lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -10, 0);
+  lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -12, 0);
+  lv_obj_set_size(sw, 64, 34);
+  lv_obj_set_ext_click_area(sw, 10);
   if (app.cfg.showFuel) lv_obj_add_state(sw, LV_STATE_CHECKED);
   lv_obj_add_event_cb(
       sw,
@@ -1175,7 +1195,8 @@ void tabSystem(lv_obj_t* col) {
   const int RW = W - 12;
   lv_obj_t* r = settingRow(col, T(S_BRIGHTNESS));
   lv_obj_t* sl = lv_slider_create(r);
-  lv_obj_set_size(sl, 210, 12);
+  lv_obj_set_size(sl, 210, 14);
+  lv_obj_set_ext_click_area(sl, 16);
   lv_obj_align(sl, LV_ALIGN_RIGHT_MID, -22, 0);
   lv_slider_set_range(sl, 10, 100);
   lv_slider_set_value(sl, app.cfg.brightness, LV_ANIM_OFF);
@@ -1192,14 +1213,14 @@ void tabSystem(lv_obj_t* col) {
   char buf[80];
   snprintf(buf, sizeof buf, "%s  " LV_SYMBOL_RIGHT,
            app.cfg.wifiSsid[0] ? app.cfg.wifiSsid : T(S_WIFI_NOT_SET));
-  button(r, buf, RW - 262, 5, 256, 36, [](lv_event_t*) {
+  button(r, buf, RW - 262, 6, 256, BTN_H, [](lv_event_t*) {
     if (app.dirty) appSave();
     wifiFromSettings = true;
     uiShowWifi();
   });
 
   r = settingRow(col, T(S_DISPLAY_TEST));
-  button(r, LV_SYMBOL_RIGHT, RW - 110, 5, 104, 36, [](lv_event_t*) {
+  button(r, LV_SYMBOL_RIGHT, RW - 110, 6, 104, BTN_H, [](lv_event_t*) {
     if (app.dirty) appSave();
     uiShowDisplayTest(0);
   });
@@ -1255,7 +1276,7 @@ void uiShowSettings() {
   const StrId tabs[TAB_COUNT] = {S_RACE, S_SYSTEM, S_LANGUAGE, S_ABOUT};
   const int tw = (W - 12 - 3 * 4) / TAB_COUNT;
   for (int i = 0; i < TAB_COUNT; i++) {
-    button(scr, T(tabs[i]), 6 + i * (tw + 4), HEADER_H + 6, tw, 36,
+    button(scr, T(tabs[i]), 6 + i * (tw + 4), HEADER_H + 6, tw, BTN_H,
            [](lv_event_t* e) {
              settingsTab = asInt(lv_event_get_user_data(e));
              uiShowSettings();
@@ -1263,7 +1284,7 @@ void uiShowSettings() {
            asPtr(i), i == settingsTab ? COL_ACCENT : COL_PANEL2);
   }
 
-  lv_obj_t* col = column(scr, HEADER_H + 44);
+  lv_obj_t* col = column(scr, HEADER_H + 50);
   if (settingsTab == TAB_SYSTEM) tabSystem(col);
   else if (settingsTab == TAB_LANGUAGE) tabLanguage(col);
   else if (settingsTab == TAB_ABOUT) tabAbout(col);
@@ -1440,21 +1461,21 @@ void wifiFillList() {
   const int RW = W - 12;
   for (int i = 0; i < scanCount; i++) {
     const WifiNet& n = scanNets[i];
-    lv_obj_t* r = row(wifi.list, 42);
+    lv_obj_t* r = row(wifi.list, 48);
     lv_obj_set_style_bg_color(r, C(COL_PANEL2), LV_STATE_PRESSED);
     lv_obj_add_event_cb(r, wifiPick, LV_EVENT_CLICKED, asPtr(i));
     bool inUse = !strcmp(n.ssid, app.cfg.wifiSsid);
-    lv_obj_t* l = cell(r, &font_ui_18, COL_TEXT, 14, 10, RW - 90, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t* l = cell(r, &font_ui_18, COL_TEXT, 14, 13, RW - 90, LV_TEXT_ALIGN_LEFT);
     lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
     lv_obj_set_height(l, 24);
     if (inUse) lv_label_set_text_fmt(l, LV_SYMBOL_OK "  %s", n.ssid);
     else lv_label_set_text(l, n.ssid);
-    if (n.secure) padlock(r, RW - 62, 14);
-    signalBars(r, RW - 38, 30, n.rssi);
+    if (n.secure) padlock(r, RW - 62, 17);
+    signalBars(r, RW - 38, 33, n.rssi);
   }
   char buf[48];
   snprintf(buf, sizeof buf, "%s", T(S_WIFI_OTHER));
-  button(wifi.list, buf, 0, 0, RW, 42, [](lv_event_t*) {
+  button(wifi.list, buf, 0, 0, RW, 48, [](lv_event_t*) {
     editText(T(S_WIFI), "", 32, false, wifiNameDone, uiShowWifi);
   });
 }
@@ -1496,7 +1517,7 @@ void uiShowWifi() {
       uiShowHome();
     }
   });
-  button(bar, LV_SYMBOL_REFRESH, W - 60, 3, 56, 34,
+  button(bar, LV_SYMBOL_REFRESH, W - 72, 4, 68, BTN_H,
          [](lv_event_t*) {
            wifiScanBegin();
            wifiFillList();
@@ -1513,7 +1534,7 @@ void uiShowWifi() {
   wifi.status = cell(card, &font_ui_14, COL_DIM, 14, 32, W - 12 - 90, LV_TEXT_ALIGN_LEFT);
   wifiStatusRefresh();
   if (set) {
-    button(card, LV_SYMBOL_TRASH, W - 12 - 60, 8, 52, 40,
+    button(card, LV_SYMBOL_TRASH, W - 12 - 68, 7, 62, BTN_H,
            [](lv_event_t*) { confirm(T(S_WIFI_FORGET_CONFIRM), wifiForget, 0); });
   }
 

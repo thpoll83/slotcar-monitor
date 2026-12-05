@@ -22,7 +22,7 @@ for f in lib/ui/fonts/*.c; do
   gcc -c -O1 -DSLOTCAR_SIM -DLV_CONF_INCLUDE_SIMPLE -Iinclude -I"$LVGL" "$f" -o "$B/$(basename "$f").o"
 done
 g++ -std=gnu++17 -O1 -Wall -Wextra -DSLOTCAR_SIM -DLV_CONF_INCLUDE_SIMPLE -Iinclude -I"$LVGL" -Ilib/core -Ilib/ui \
-  sim/main.cpp lib/core/*.cpp lib/ui/*.cpp "$B"/font_ui_*.o "$B/liblvgl.a" -o "$B/sim"
+  sim/main.cpp lib/core/*.cpp lib/ui/*.cpp "$B"/font_*.o "$B/liblvgl.a" -o "$B/sim"
 "$B/sim" de
 "$B/sim" en
 "$B/sim" ko

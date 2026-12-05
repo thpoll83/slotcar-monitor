@@ -242,13 +242,13 @@ next to them.
 
 ### 5. First start
 
-After the upload the screen shows the home screen with eight icons within a
+After the upload the screen shows the home screen with eight tiles within a
 few seconds, in German. Check these points:
 
 - The picture fills the screen in landscape. If it is upside down, set
   `BOARD_ROTATION` to `3` in `include/board_config.h` and run the installer
   again.
-- A tap on an icon opens that screen. If taps land a few millimetres off, adjust
+- A tap on a tile opens that screen. If taps land a few millimetres off, adjust
   the `TOUCH_*_MIN/MAX` values in the same file.
 - Einstellungen → System → Displaytest checks the colours and the touch panel,
   see [Display test](#display-test).
@@ -353,7 +353,8 @@ flowchart TD
 ```
 
 Every screen below Home has the same header: a back arrow at the top left and
-the title in the centre. The arrow returns to the screen one level up. The
+the title in the centre. Buttons are at least 42 pixels high (6.4 mm), and a
+tap up to 6 pixels outside a button still counts. The arrow returns to the screen one level up. The
 settings save when you leave them.
 
 Short notes such as "Saved" (Gespeichert) or "Wi-Fi connected" (WLAN
@@ -366,7 +367,7 @@ need no tap.
 
 ![Home](docs/screens/01_home_en.png)
 
-Eight icons: Race (Rennen), Practice (Training), Records (Rekorde), Track
+Eight tiles with racing icons: Race (Rennen), Practice (Training), Records (Rekorde), Track
 ideas (Bahnideen), Drivers (Fahrer), Tracks (Strecken), Wi-Fi (WLAN), Settings
 (Einstellungen). The status bar at the top shows whether the Control Unit
 answers. The Wi-Fi symbol next to it is green when the board is in the home
@@ -452,7 +453,7 @@ the start lights. Menu (Menü) returns to Home.
 
 ### Track ideas
 
-The Track ideas icon on the home screen opens the eighteen layouts from
+The Track ideas tile on the home screen opens the eighteen layouts from
 [docs/tracks.md](docs/tracks.md) on the board itself.
 
 ![Track idea](docs/screens/13_track_idea_en.png)
@@ -573,6 +574,11 @@ Einstellungen → Sprache: Deutsch, English, 한국어. The texts are in
 that the texts use, so run `python3 tools/gen_fonts.py` after changing Korean
 texts. Driver and track names use the on-screen keyboard, which has Latin
 letters only.
+
+The same script writes the home screen icons (`lib/ui/fonts/font_icons_44.c`)
+from Font Awesome 5 Free Solid (SIL OFL 1.1, `tools/fonts/FontAwesome5-Solid.woff`).
+To change an icon, edit `ICONS` in the script and the `ICON_*` lines in
+`lib/ui/ui.cpp`.
 
 ## Protocol
 
