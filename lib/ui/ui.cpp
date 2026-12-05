@@ -379,7 +379,7 @@ void uiShowHome() {
   tile(scr, 2, ICON_TROPHY, S_RECORDS, [](lv_event_t*) { uiShowRecords(); }, 0xffd22e, 0xe0a800, 0x16191d);
   tile(scr, 3, ICON_COMPASS, S_LAYOUTS, [](lv_event_t*) { uiShowLayouts(); }, 0x5d6875, 0x3a444f);
   tile(scr, 4, ICON_DRIVER, S_DRIVERS, [](lv_event_t*) { uiShowDrivers(); }, 0xd9401a, 0x9c2a08);
-  tile(scr, 5, ICON_ROAD, S_TRACKS, [](lv_event_t*) { uiShowTracks(); }, 0x4a5561, 0x2c343d);
+  tile(scr, 5, ICON_ROAD, S_TRACKS, [](lv_event_t*) { uiShowTracks(); }, 0xb5243a, 0x7d1226);
   tile(scr, 6, ICON_WIFI, S_WIFI,
        [](lv_event_t*) {
          wifiFromSettings = false;
@@ -1053,7 +1053,7 @@ void uiShowLayouts() {
   lv_obj_t* title = cell(bar, &font_ui_18, COL_TEXT, 76, 13, 160, LV_TEXT_ALIGN_CENTER);
   lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);
   lv_obj_set_size(title, 160, 24);
-  lv_label_set_text(title, li.name);
+  lv_label_set_text(title, li.name[i18nLang() < 3 ? i18nLang() : 1]);
   button(bar, layoutShowParts ? LV_SYMBOL_IMAGE : LV_SYMBOL_LIST, W - 240, 4, 58, BTN_H,
          [](lv_event_t*) {
            layoutShowParts = !layoutShowParts;
@@ -1070,7 +1070,7 @@ void uiShowLayouts() {
     lv_obj_add_flag(box, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(box, LV_DIR_VER);
     lv_obj_set_style_pad_all(box, 10, 0);
-    lv_obj_t* l = label(box, li.parts, &font_ui_14, COL_TEXT, 0, 0);
+    lv_obj_t* l = label(box, li.parts[i18nLang() < 3 ? i18nLang() : 1], &font_ui_14, COL_TEXT, 0, 0);
     lv_obj_set_width(l, LAYOUT_VIEW_W - 24);
     lv_obj_set_style_text_line_space(l, 5, 0);
   } else {

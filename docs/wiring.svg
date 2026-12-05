@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" font-family="Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Wiring between the Control Unit and the board</title>
+  <desc id="d">Three wires: ground to P3 pin 1, IO17 on P3 pin 3 to the receive line of the Control Unit, and the transmit line of the Control Unit through a 10 kilo-ohm and 20 kilo-ohm divider to IO18 on P3 pin 4. The 15 volt wire stays open.</desc>
+  <rect width="960" height="560" rx="16" fill="#f6f7f9"/>
+  <text x="480" y="38" font-size="22" font-weight="bold" text-anchor="middle" fill="#16191d">Control Unit to board: three wires</text>
+
+  <!-- Control Unit -->
+  <rect x="30" y="70" width="250" height="400" rx="14" fill="#2b323b"/>
+  <text x="155" y="102" font-size="17" font-weight="bold" text-anchor="middle" fill="#ffffff">Control Unit 30352</text>
+  <text x="155" y="124" font-size="13" text-anchor="middle" fill="#b9c1ca">socket "PC Unit"</text>
+  <text x="155" y="141" font-size="13" text-anchor="middle" fill="#b9c1ca">6-pin mini-DIN, 5 V logic</text>
+  <!-- socket symbol -->
+  <circle cx="95" cy="300" r="46" fill="#11151a" stroke="#8a96a3" stroke-width="3"/>
+  <rect x="87" y="322" width="16" height="10" fill="#8a96a3"/>
+  <g fill="#d7dce2">
+    <circle cx="75" cy="282" r="5"/><circle cx="115" cy="282" r="5"/>
+    <circle cx="68" cy="304" r="5"/><circle cx="122" cy="304" r="5"/>
+    <circle cx="82" cy="322" r="0"/>
+    <circle cx="80" cy="264" r="5"/><circle cx="110" cy="264" r="5"/>
+  </g>
+  <text x="95" y="368" font-size="12" text-anchor="middle" fill="#b9c1ca">measure the pins,</text>
+  <text x="95" y="383" font-size="12" text-anchor="middle" fill="#b9c1ca">see below</text>
+  <!-- CU terminals -->
+  <g font-size="15" font-weight="bold" fill="#ffffff" text-anchor="end">
+    <text x="258" y="195">GND</text>
+    <text x="258" y="265">RX</text>
+    <text x="258" y="335">TX</text>
+    <text x="258" y="425">+15 V</text>
+  </g>
+  <g font-size="11" fill="#b9c1ca" text-anchor="end">
+    <text x="258" y="210">ground</text>
+    <text x="258" y="280">data in</text>
+    <text x="258" y="350">data out, 5 V</text>
+    <text x="258" y="440">track voltage</text>
+  </g>
+  <g fill="#f6f7f9" stroke="#2b323b" stroke-width="2">
+    <circle cx="280" cy="190" r="7"/><circle cx="280" cy="260" r="7"/><circle cx="280" cy="330" r="7"/><circle cx="280" cy="420" r="7"/>
+  </g>
+
+  <!-- Board -->
+  <rect x="660" y="70" width="270" height="400" rx="14" fill="#1f5f3a"/>
+  <text x="795" y="102" font-size="17" font-weight="bold" text-anchor="middle" fill="#ffffff">Board JC3248W535</text>
+  <text x="795" y="124" font-size="13" text-anchor="middle" fill="#cfe6d8">back side, connector P3</text>
+  <text x="795" y="141" font-size="13" text-anchor="middle" fill="#cfe6d8">4-pin JST 1.25 mm</text>
+  <!-- P3 body -->
+  <rect x="660" y="165" width="64" height="200" rx="6" fill="#f2efe6" stroke="#b9b29c" stroke-width="2"/>
+  <text x="692" y="386" font-size="14" font-weight="bold" text-anchor="middle" fill="#ffffff">P3</text>
+  <g fill="#c9a227" stroke="#7d6410" stroke-width="1.5">
+    <rect x="676" y="181" width="32" height="18" rx="3"/><rect x="676" y="231" width="32" height="18" rx="3"/>
+    <rect x="676" y="281" width="32" height="18" rx="3"/><rect x="676" y="331" width="32" height="18" rx="3"/>
+  </g>
+  <g font-size="12" font-weight="bold" fill="#16191d" text-anchor="middle">
+    <text x="692" y="195">1</text><text x="692" y="245">2</text><text x="692" y="295">3</text><text x="692" y="345">4</text>
+  </g>
+  <g font-size="15" font-weight="bold" fill="#ffffff">
+    <text x="738" y="195">GND</text>
+    <text x="738" y="245">3.3 V</text>
+    <text x="738" y="295">IO17</text>
+    <text x="738" y="345">IO18</text>
+  </g>
+  <g font-size="12" fill="#cfe6d8">
+    <text x="800" y="195">ground</text>
+    <text x="800" y="245">leave open</text>
+    <text x="800" y="295">TX, data out</text>
+    <text x="800" y="345">RX, data in</text>
+  </g>
+  <!-- USB and P1 -->
+  <rect x="770" y="418" width="70" height="26" rx="13" fill="#11151a" stroke="#cfe6d8" stroke-width="2"/>
+  <text x="805" y="436" font-size="12" font-weight="bold" text-anchor="middle" fill="#ffffff">USB-C</text>
+  <text x="805" y="462" font-size="11" text-anchor="middle" fill="#cfe6d8">power from here</text>
+  <rect x="856" y="414" width="58" height="34" rx="5" fill="#f2efe6" stroke="#b9b29c" stroke-width="2"/>
+  <text x="885" y="406" font-size="13" font-weight="bold" text-anchor="middle" fill="#ffffff">P1</text>
+  <path d="M858 416 L912 446 M912 416 L858 446" stroke="#e10600" stroke-width="4" stroke-linecap="round"/>
+  <text x="885" y="462" font-size="11" text-anchor="middle" fill="#ffd6d3">not this one</text>
+
+  <!-- Wires -->
+  <g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- GND -->
+    <path d="M287 190 H676" stroke="#16191d"/>
+    <!-- RX <- IO17 -->
+    <path d="M287 260 H430 Q445 260 445 275 Q445 290 460 290 H676" stroke="#1565c0"/>
+    <!-- TX -> 10k -> node -> IO18 -->
+    <path d="M287 330 H360" stroke="#2e9e4f"/>
+    <path d="M450 330 H585 Q597 330 597 335 Q597 340 609 340 H676" stroke="#2e9e4f"/>
+    <!-- node -> 20k -> GND -->
+    <path d="M570 330 V350" stroke="#2e9e4f"/>
+    <path d="M570 412 V478 H632 V190" stroke="#16191d"/>
+    <!-- 15 V stub -->
+    <path d="M287 420 H350" stroke="#e10600"/>
+  </g>
+  <!-- arrows showing data direction -->
+  <path d="M330 260 l14 -8 v16 z" fill="#1565c0"/>
+  <path d="M662 340 l-14 -8 v16 z" fill="#2e9e4f"/>
+  <!-- junction dots -->
+  <circle cx="570" cy="330" r="7" fill="#2e9e4f"/>
+  <circle cx="632" cy="190" r="7" fill="#16191d"/>
+  <!-- resistors -->
+  <g stroke="#16191d" stroke-width="2" fill="#f3d9a4">
+    <rect x="360" y="316" width="90" height="28" rx="6"/>
+    <rect x="556" y="350" width="28" height="62" rx="6"/>
+  </g>
+  <text x="405" y="335" font-size="14" font-weight="bold" text-anchor="middle" fill="#16191d">10 kΩ</text>
+  <text x="548" y="386" font-size="14" font-weight="bold" text-anchor="end" fill="#16191d">20 kΩ</text>
+  <text x="405" y="364" font-size="12" text-anchor="middle" fill="#4a5561">divider: 5 V to 3.3 V</text>
+  <!-- 15 V warning -->
+  <path d="M352 408 L376 432 M376 408 L352 432" stroke="#e10600" stroke-width="5" stroke-linecap="round"/>
+  <text x="386" y="417" font-size="14" font-weight="bold" fill="#e10600">leave open, insulate</text>
+  <text x="386" y="435" font-size="12" fill="#4a5561">15 V destroys the board</text>
+
+  <!-- legend -->
+  <g font-size="13" fill="#16191d">
+    <rect x="30" y="494" width="22" height="6" rx="3" fill="#16191d"/><text x="60" y="502">ground</text>
+    <rect x="140" y="494" width="22" height="6" rx="3" fill="#1565c0"/><text x="170" y="502">board to Control Unit, 3.3 V</text>
+    <rect x="380" y="494" width="22" height="6" rx="3" fill="#2e9e4f"/><text x="410" y="502">Control Unit to board, through the divider</text>
+    <rect x="700" y="494" width="22" height="6" rx="3" fill="#e10600"/><text x="730" y="502">track voltage, not connected</text>
+  </g>
+  <text x="30" y="534" font-size="13" fill="#4a5561">19200 baud, 8N1. The pin positions in the mini-DIN socket are not confirmed. Measure them before soldering.</text>
+</svg>
