@@ -16,7 +16,13 @@ void uiShowLive();
 void uiShowResults();
 void uiShowRecords();
 void uiShowSettings();
+void uiSelectSettingsTab(int tab);  // 0 race, 1 system, 2 language, 3 about
 void uiShowWifi();
+// Panel and touch check. Stages 0..4 fill the screen with one colour, stage 5
+// is the touch test.
+void uiShowDisplayTest(int stage);
 void uiShowNameEditor();
+// Shows the "Saved" note, for the simulator's screenshot.
+void uiShowNote();
 // Runs the periodic refresh once (the simulator has no timer loop).
 void uiRefreshNow();

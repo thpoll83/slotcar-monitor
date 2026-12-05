@@ -27,11 +27,11 @@
 #define LV_FONT_MONTSERRAT_14 1
 #define LV_FONT_MONTSERRAT_18 1
 #define LV_FONT_MONTSERRAT_24 1
-#define LV_FONT_MONTSERRAT_40 1
+#define LV_FONT_MONTSERRAT_40 0
 // UI fonts with Latin-1 glyphs (umlauts) and the Hangul used by the Korean
 // texts, see tools/gen_fonts.py.
 #define LV_FONT_CUSTOM_DECLARE \
-  LV_FONT_DECLARE(font_ui_14) LV_FONT_DECLARE(font_ui_18) LV_FONT_DECLARE(font_ui_24)
+  LV_FONT_DECLARE(font_ui_14) LV_FONT_DECLARE(font_ui_18) LV_FONT_DECLARE(font_ui_24) LV_FONT_DECLARE(font_icons_44)
 #define LV_FONT_DEFAULT &font_ui_18
 
 #define LV_USE_THEME_DEFAULT 1
