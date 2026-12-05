@@ -40,15 +40,31 @@ PIECES = {
     "bl": ("Banked curve 2/45", "c", 2.5), "br": ("Banked curve 2/45", "c", 2.5),
     "l3": ("Curve 3/45", "c", 3.5), "r3": ("Curve 3/45", "c", 3.5),
 }
+# "OL" / "OR": a looping. Seen from above the car comes out one track width to the left or right of where it went in.
+PIECES["OL"] = PIECES["OR"] = ("Looping", "o", 0)
+MARKS = ("^", "v")   # "^" starts an elevated section on supports, "v" ends it
+
+
+class Up(str):
+    """A piece code on an elevated section."""
+
+
+def plain(codes):
+    return [c for c in codes if c not in MARKS]
+
+
 HALF = ("l1", "r1", "l2", "r2", "bl", "br", "l3", "r3")       # these turn 45 degrees, all other curves 90
 LEFT = ("L", "l", "L2", "B2L", "L3", "l1", "l2", "bl", "l3")
 PER_CORNER = {"l": 2, "r": 2, "L2": 2, "R2": 2, "B2L": 2, "B2R": 2, "L3": 2, "R3": 2}
 COLORS = {"T": "#d6221a", "D": "#e08a00", "WL": "#e0b000", "WR": "#e0b000", "X": "#7a4fd0", "Xc": "#7a4fd0", "l": "#3d444c", "r": "#3d444c",
+          "OL": "#c23b8a", "OR": "#c23b8a",
           "L2": "#1f6fb5", "R2": "#1f6fb5", "B2L": "#1a9a8a", "B2R": "#1a9a8a", "L3": "#b5327a", "R3": "#b5327a",
           "l1": "#3d444c", "r1": "#3d444c", "l2": "#1f6fb5", "r2": "#1f6fb5", "bl": "#1a9a8a", "br": "#1a9a8a", "l3": "#b5327a", "r3": "#b5327a"}
 DIRS = [(math.cos(math.radians(45 * i)), math.sin(math.radians(45 * i))) for i in range(8)]  # E NE N NW W SW S SE
 
 # Driving rules, from the owner's experience and the guides linked in docs/tracks.md
+LOOP_APPROACH = 12         # u of plain straight before a looping, so the car has the speed
+RAMP = 9                   # u of track between the end of an elevated section and the point where it crosses
 LANE_CHANGE_GAP = 3        # u of straight between any curve and a lane change, on both sides
 MAX_RUN_INTO_CURVE_1 = 14  # u: a longer straight must end in curve 2
 MAX_GAP_MM = 4.0           # diagonals do not always close exactly; the joints take up a few mm
@@ -56,7 +72,7 @@ MAX_GAP_MM = 4.0           # diagonals do not always close exactly; the joints t
 OWNED = {"Standard straight, 342 mm": 40, "1/3 straight, 114 mm": 14, "Start piece on the Control Unit, 114 mm": 2,
          "Curve 1/90": 24, "Curve 1/45": 8, "Curve 2/45": 4, "Banked curve 2/45": 4,
          "DIGITAL 143 double lane change, 456 mm": 2, "DIGITAL 143 lane change left, 456 mm": 3,
-         "DIGITAL 143 lane change right, 456 mm": 3, "Junction, 342 mm": 2, "Curve 3/45": 0}
+         "DIGITAL 143 lane change right, 456 mm": 3, "Junction, 342 mm": 2, "Curve 3/45": 0, "Looping": 6, "Support pairs": 30}
 
 
 def walk(codes, start=(0.0, 0.5), heading=0):
@@ -65,10 +81,21 @@ def walk(codes, start=(0.0, 0.5), heading=0):
     x, y = start
     h = heading
     segs = []
+    up = False
     for c in codes:
+        if c in MARKS:
+            up = c == "^"
+            continue
         _, kind, size = PIECES[c]
+        if up:
+            c = Up(c)
         dx, dy = DIRS[h]
-        if kind == "s":
+        if kind == "o":
+            sg = 1 if c == "OL" else -1
+            nx, ny = x - sg * dy, y + sg * dx
+            segs.append((c, "o", (x, y, nx, ny)))
+            x, y = nx, ny
+        elif kind == "s":
             nx, ny = x + dx * size, y + dy * size
             segs.append((c, "s", (x, y, nx, ny)))
             x, y = nx, ny
@@ -89,6 +116,8 @@ def samples(segs):
     """Points along the centre line: (x, y, distance along track, code)."""
     pts, dist = [], 0.0
     for c, kind, d in segs:
+        if kind == "o":
+            continue
         if kind == "s":
             x0, y0, x1, y1 = d
             n = max(2, int(math.hypot(x1 - x0, y1 - y0) / 0.25))
@@ -134,18 +163,20 @@ def check(name, tracks, area_mm, housing):
     """tracks: list of (codes, start, heading, mirror). Returns report dict; exits on a geometry error."""
     all_pts, lengths, counts, gaps = [], [], {}, []
     for ti, (codes, _, _, _) in enumerate(tracks):
+        codes = plain(codes)
         i = codes.index("T")
         for nb in (codes[i - 1], codes[(i + 1) % len(codes)]):
-            if PIECES[nb][1] != "s":
+            if PIECES[nb][1] == "c":
                 sys.exit(f"{name}: track {ti} has a curve next to the start piece. The housing needs a straight on both sides.")
     longest = 0
     for ti, (codes, _, _, _) in enumerate(tracks):
+        codes = plain(codes)
         n = len(codes)
         first = next(i for i, c in enumerate(codes) if PIECES[c][1] == "c")
         order = [codes[(first + 1 + k) % n] for k in range(n)]  # starts after a curve, ends with that curve
         run = []
         for c in order:
-            if PIECES[c][1] == "s":
+            if PIECES[c][1] != "c":
                 run.append(c)
                 continue
             total = sum(PIECES[r][2] for r in run)
@@ -156,6 +187,10 @@ def check(name, tracks, area_mm, housing):
             for r in run:
                 if r in ("D", "WL", "WR") and (pos < LANE_CHANGE_GAP or total - pos - PIECES[r][2] < LANE_CHANGE_GAP):
                     sys.exit(f"{name}: track {ti}: lane change {r} is closer than {LANE_CHANGE_GAP * U:.0f} mm to a curve.")
+                if r in ("OL", "OR"):
+                    before = run[:run.index(r)]
+                    if pos < LOOP_APPROACH or total - pos < LANE_CHANGE_GAP or any(b in ("D", "WL", "WR", "X", "Xc") for b in before):
+                        sys.exit(f"{name}: track {ti}: a looping needs {LOOP_APPROACH * U:.0f} mm of plain straight before it and a straight after it.")
                 pos += PIECES[r][2]
             run = []
     for ti, (codes, start, heading, mirror) in enumerate(tracks):
@@ -171,10 +206,22 @@ def check(name, tracks, area_mm, housing):
             for (x2, y2, d2, c2) in pts[i + 1:]:
                 gap = min(abs(d - d2), length - abs(d - d2))
                 if gap > 4 and math.hypot(x - x2, y - y2) < 0.99 and c not in ("X", "Xc") and c2 not in ("X", "Xc"):
-                    sys.exit(f"{name}: track {ti} overlaps itself near ({x:.1f}, {y:.1f})")
+                    if isinstance(c, Up) == isinstance(c2, Up):
+                        sys.exit(f"{name}: track {ti} overlaps itself near ({x:.1f}, {y:.1f})")
+                    (du, cu), (dl, cl) = ((d, c), (d2, c2)) if isinstance(c, Up) else ((d2, c2), (d, c))
+                    if math.hypot(x - x2, y - y2) < 0.3:   # the crossing itself
+                        lo = max((p[2] for p in pts if not isinstance(p[3], Up) and p[2] < du), default=None)
+                        hi = min((p[2] for p in pts if not isinstance(p[3], Up) and p[2] > du), default=None)
+                        if lo is None or hi is None or du - lo < RAMP or hi - du < RAMP:
+                            sys.exit(f"{name}: track {ti}: the bridge needs {RAMP * U:.0f} mm of ramp on both sides of the crossing.")
+                        if cu not in ("S", "s") or cl not in ("S", "s"):
+                            sys.exit(f"{name}: track {ti}: a bridge crosses on plain straights only, found {cu} over {cl}.")
         sign = -1 if mirror else 1
         all_pts.append([(x, sign * y) for x, y, _, _ in pts])
-        for c in codes:
+        ups = [c for c, _, _ in segs if isinstance(c, Up)]
+        if ups:
+            counts["Support pairs"] = counts.get("Support pairs", 0) + len(ups) + 1   # one pair under every joint
+        for c in plain(codes):
             if c == "Xc":
                 continue  # the same junction piece as its "X"
             if mirror and c in ("WL", "WR"):
@@ -223,9 +270,15 @@ def svg(name, tracks, rep, path):
         sg = -1 if mirror else 1
         Y = lambda y: (y1 - sg * y + pad) * px
         segs, _, _ = walk(codes, start, heading)
-        for layer in ("road", "edge", "slot"):
+        segs = [g for g in segs if not isinstance(g[0], Up)] + [g for g in segs if isinstance(g[0], Up)]   # bridges on top
+        for layer in ("case", "road", "edge", "slot"):
             for c, kind, d in segs:
                 col = COLORS.get(c, "#2a2e33")
+                if kind == "o":
+                    xa, ya, xb, yb = d
+                    if layer == "road":
+                        out.append(f'<circle cx="{X((xa + xb) / 2):.1f}" cy="{Y((ya + yb) / 2):.1f}" r="{px * 1.25:.1f}" fill="none" stroke="{col}" stroke-width="{px * 0.45:.1f}"/>')
+                    continue
                 if kind == "s":
                     xa, ya, xb, yb = d
                     geo = f'M{X(xa):.1f} {Y(ya):.1f} L{X(xb):.1f} {Y(yb):.1f}'
@@ -233,7 +286,11 @@ def svg(name, tracks, rep, path):
                     xa, ya, xb, yb, cx, cy, r, left, _ = d
                     sweep = (0 if left else 1) if sg == 1 else (1 if left else 0)
                     geo = f'M{X(xa):.1f} {Y(ya):.1f} A{r * px:.1f} {r * px:.1f} 0 0 {sweep} {X(xb):.1f} {Y(yb):.1f}'
-                if layer == "road":
+                if layer == "case":
+                    if isinstance(c, Up):   # light edge, so the bridge reads as lying on top
+                        out.append(f'<path d="{geo}" stroke="#f3f4f1" stroke-width="{px + 5:.1f}" fill="none"/>')
+                        out.append(f'<path d="{geo}" stroke="#e0603a" stroke-width="{px + 2.4:.1f}" fill="none"/>')
+                elif layer == "road":
                     out.append(f'<path d="{geo}" stroke="{col}" stroke-width="{px:.1f}" fill="none"/>')
                 elif layer == "slot":
                     out.append(f'<path d="{geo}" stroke="#f3f4f1" stroke-width="1" stroke-dasharray="1 0" fill="none" opacity=".55"/>')
@@ -355,6 +412,45 @@ LAYOUTS.append(("10-twin-round-figure-eight", "Twin round figure eight (needs 16
                 twin(round8), (0, "L")))
 
 
+# 11. Twin bridge eight: the diagonal figure eight with a bridge in place of the junction.
+bridge8 = rep_codes("s", "T", "S", "D", "S", "l1", "S", "r1", "S", "WL", "S", "R", "R",
+                    "^", "S", "S", "S", "s", "r1", "s", "s", "s", "l1", ("S", 4), "v", "L", "L")
+LAYOUTS.append(("11-twin-bridge-eight", "Twin bridge eight",
+                "Each track is a lying eight that crosses itself on a bridge, so nothing can collide at the crossing and both lanes are equally long. The track climbs along the lower right straight, crosses diagonally and comes down along the upper left straight. Uses all eight curve 1/45.",
+                twin(bridge8), (0, "L")))
+
+# 12. Twin flyover: long elevated straight over a short cross way, wide bend at the end.
+fly = rep_codes("s", "T", "S", "D", "S", "R", "R", "^", ("S", 5), ("S", 3), "s", "v", "L2", "L2", "S", "WL", "S", "L", "S", "s", "s", "R")
+fly_b = [{"L2": "B2L"}.get(c, c) for c in fly]
+LAYOUTS.append(("12-twin-flyover", "Twin flyover",
+                "Each track is an eight with a right-angle crossing. A 2.9 m straight climbs over the cross way and comes down into a wide curve 2 bend, flat on one track and banked on the other. The fastest of the bridge layouts.",
+                [(fly, (0.0, 0.5), 4, False), (fly_b, (0.0, 0.5), 4, True)], (0, "R")))
+
+# 13. Big bridge eight: one track, round loop, banked loop, bridge.
+bigb = rep_codes("s", "T", "S", "D", "S", "S", "l2", "s", "S", "S", "r1", "S", "WL", "S", "r1", "S", "r1", "r1", "S", "r1",
+                 "^", "S", "S", "S", "s", "r1", "S", "s", "s", "s", "s", "l2", "S", "S", "v", "D", "S", "s", "s", "B2L", "B2L")
+LAYOUTS.append(("13-big-bridge-eight", "Big bridge eight",
+                "One track for all cars. The big figure eight with a bridge in place of the junction. The track climbs along the bottom of the five-sided loop, crosses diagonally and comes down before the double lane change that leads into the banked bend.",
+                [(bigb, (0.0, 0.5), 0, False)], (0, "L")))
+
+# 14. Twin looping speedway: a looping on the start straight of each track.
+loop1 = rep_codes("s", "T", ("S", 5), "OL", "S", "D", "S", "L2", "L2", "S", "WL", "S", "S", "R", "L", "S", "WR", "S", "s", "L", "S", "S", "L")
+LAYOUTS.append(("14-twin-looping-speedway", "Twin looping speedway",
+                "The speedway with a looping on each start straight. The cars get 1.9 m of plain straight to build up speed, go through the looping and then brake for the wide curve 2 bend. The two loopings stand side by side.",
+                twin(loop1), (0, "L")))
+
+# 15. Long looping track: one track, two loopings.
+loop2 = rep_codes("s", "T", ("S", 4), "OR", "S", "S", "s", "B2L", "B2L",
+                  "S", "WL", "S", "r1", "S", "l1", "S", "s", "R", "R",
+                  "S", "s", "r1", "S", "l1", "S", "WR", "S", "L", "L",
+                  "S", "WL", "S", "r1", "S", "l1", "S", "s", "R", "R",
+                  "S", "s", "r1", "S", "l1", "S", "WR", "S", "L", "s", "s", "L",
+                  ("S", 4), "OR", ("S", 3), "L2", "S", "D", "S", "S", "s", "L2")
+LAYOUTS.append(("15-long-looping-track", "Long looping track",
+                "One track for all cars, with a looping on each of the two long straights. Both loopings come after 1.4 m or more of plain straight and well before the wide bend. Between them lies the band of S-bends and hairpins from the long two-lane track.",
+                [(loop2, (0.0, 0.5), 0, False)], (0, "L")))
+
+
 HEADER = """# Track ideas
 
 Layouts for Carrera GO!!! / DIGITAL 143 track with the Control Unit 30352 on a
@@ -387,8 +483,19 @@ plugs into its long sides at the middle third, so the way across is 114 mm. Assu
   start piece, 342 mm along the track and about 175 mm deep. The script keeps
   171 mm beside the track clear for it.
 
-Not used, because their sizes are not confirmed: lane change section 20061609,
-loopings, single-lane pieces, supports and bridges. All layouts are flat.
+Bridges and loopings are drawn from assumptions, because Carrera's pages give
+no sizes for them. Check these on your parts before building:
+
+- A bridge is a section of normal track on supports, drawn with an orange
+  edge. The script wants 103 cm of track (three standard straights) between
+  each end of the raised section and the crossing, and plain straights at the
+  crossing itself. It counts one support pair per joint.
+- A looping is the pink ring. Seen from above, the car leaves it one track
+  width (114 mm) beside the point where it entered, at the same place along
+  the straight. The script wants 137 cm of plain straight before a looping,
+  with no lane change on it, and a straight after it.
+
+Not used: lane change section 20061609 and single-lane pieces.
 
 Any standard straight plus a 1/3 straight on the same run can be swapped for a
 lane change (456 mm), and the other way round, as long as rule 2 below holds.

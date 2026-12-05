@@ -30,12 +30,14 @@ fits it to GO!!! / DIGITAL 143 track:
 [Adapter for Carrera Digital 143, Control Unit conversion](https://www.printables.com/model/79487-adapter-for-carrera-digital-143-control-unit-conve)
 on Printables. The monitor works the same on both track systems.
 
-Ten layouts for 143 track, drawn and checked by `tools/track_layouts.py`.
+Fifteen layouts for 143 track, drawn and checked by `tools/track_layouts.py`.
 [Track ideas](docs/tracks.md) has the larger drawings, a parts list for each
 layout and the rules behind them: a straight on both sides of the start piece,
 342 mm of straight between a curve and a lane change, and no straight over
 1.6 m into curve 1. "Twin" layouts use two start pieces side by side, so four
-lanes line up at the start and each pair of lanes is its own track.
+lanes line up at the start and each pair of lanes is its own track. Layouts 11 to
+13 cross on a bridge, 14 and 15 have loopings. Their sizes are assumptions,
+listed on the track page.
 
 | Layout | Drawing | Footprint | Lap | To buy |
 |---|---|---|---|---|
@@ -49,6 +51,11 @@ lanes line up at the start and each pair of lanes is its own track.
 | [Twin wide oval](docs/tracks.md) | <img src="docs/tracks/8-twin-wide-oval.svg" width="260" alt="Twin wide oval"> | 376 x 137 cm | 7.95 m | 8 x curve 2/45 (20061617) |
 | [Wide four-lane oval](docs/tracks.md) | <img src="docs/tracks/9-wide-four-lane-oval.svg" width="260" alt="Wide four-lane oval"> | 399 x 114 cm | 7.95 m and 8.66 m | 4 x curve 2/45 (20061617) and 8 x curve 3/45 (20061645) |
 | [Twin round figure eight](docs/tracks.md) | <img src="docs/tracks/10-twin-round-figure-eight.svg" width="260" alt="Twin round figure eight"> | 441 x 188 cm | 10.05 m | 16 x curve 1/45 (20061611) |
+| [Twin bridge eight](docs/tracks.md) | <img src="docs/tracks/11-twin-bridge-eight.svg" width="260" alt="Twin bridge eight"> | 345 x 91 cm | 7.31 m | nothing |
+| [Twin flyover](docs/tracks.md) | <img src="docs/tracks/12-twin-flyover.svg" width="260" alt="Twin flyover"> | 342 x 205 cm | 7.90 m | nothing |
+| [Big bridge eight](docs/tracks.md) | <img src="docs/tracks/13-big-bridge-eight.svg" width="260" alt="Big bridge eight"> | 455 x 94 cm | 10.13 m | nothing |
+| [Twin looping speedway](docs/tracks.md) | <img src="docs/tracks/14-twin-looping-speedway.svg" width="260" alt="Twin looping speedway"> | 365 x 228 cm | 8.47 m | nothing |
+| [Long looping track](docs/tracks.md) | <img src="docs/tracks/15-long-looping-track.svg" width="260" alt="Long looping track"> | 308 x 239 cm | 19.38 m | nothing |
 
 ## Status
 
