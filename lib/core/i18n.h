@@ -66,7 +66,6 @@
   X(BEST_LAP, "Schnellste Runde", "Fastest lap", "가장 빠른 랩")                                                 \
   X(LAYOUTS, "Bahnideen", "Track ideas", "트랙 아이디어") \
   X(LAYOUT_LAP, "Runde", "Lap", "랩") \
-  X(LAYOUT_BUY, "Teile fehlen", "needs parts", "부품 필요") \
   X(SYSTEM, "System", "System", "시스템") \
   X(ABOUT, "Info", "About", "정보") \
   X(DISPLAY_TEST, "Displaytest", "Display test", "화면 테스트") \

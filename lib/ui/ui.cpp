@@ -2,8 +2,13 @@
 
 #include "layout_data.h"
 
+#include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#if defined(ESP32)
+#include <esp_heap_caps.h>
+#endif
 
 #include "app.h"
 #include "fmt.h"
@@ -332,9 +337,8 @@ void tile(lv_obj_t* scr, int index, const char* icon, StrId text, lv_event_cb_t 
   lv_obj_t* b = lv_btn_create(scr);
   lv_obj_set_pos(b, (index % 4) * cellW + (cellW - tw) / 2, 36 + (index / 4) * (th + 6));
   lv_obj_set_size(b, tw, th);
-  lv_obj_set_style_bg_color(b, C(top), 0);
-  lv_obj_set_style_bg_grad_color(b, C(bottom), 0);
-  lv_obj_set_style_bg_grad_dir(b, LV_GRAD_DIR_VER, 0);
+  // One flat colour. A gradient shows stripes on this 16-bit panel.
+  lv_obj_set_style_bg_color(b, lv_color_mix(C(top), C(bottom), 128), 0);
   lv_obj_set_style_radius(b, 16, 0);
   lv_obj_set_style_shadow_width(b, 0, 0);
   lv_obj_set_style_pad_all(b, 0, 0);
@@ -992,46 +996,146 @@ const uint32_t LAYOUT_COLORS[9] = {0x9aa4af, 0xe53935, 0xfb8c00, 0xfdd835, 0x9c6
 
 const uint32_t LAYOUT_BRIDGE_EDGE = 0xff7043;
 
-void layoutLine(lv_obj_t* parent, const LayoutLine& ln, int width, uint32_t color) {
-  lv_obj_t* l = lv_line_create(parent);
-  lv_line_set_points(l, &kLayoutPoints[ln.first], ln.count);
-  lv_obj_set_style_line_width(l, width, 0);
-  lv_obj_set_style_line_color(l, C(color), 0);
-  lv_obj_set_style_line_rounded(l, true, 0);
+// The drawing is rendered once per layout into a picture in RAM. Every pixel
+// gets its share of the track's edge, which LVGL's own lines cannot do for
+// points between two pixels.
+lv_color_t* layoutPixels = nullptr;
+uint8_t* layoutMask = nullptr;
+lv_img_dsc_t layoutImage;
+
+void* layoutAlloc(size_t bytes) {
+#if defined(ESP32)
+  void* p = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM);
+  if (p) return p;
+#endif
+  return malloc(bytes);
 }
 
-void layoutDraw(lv_obj_t* scr, const LayoutInfo& li) {
-  lv_obj_t* view = panel(scr, 6, HEADER_H + 4, LAYOUT_VIEW_W, LAYOUT_VIEW_H, COL_PANEL);
-  // Track on the floor first, bridges on top with a dark edge so the crossing reads.
+struct MaskBox { int x0, y0, x1, y1; };
+
+void maskGrow(MaskBox& box, float xa, float ya, float xb, float yb, float reach) {
+  int x0 = int(floorf((xa < xb ? xa : xb) - reach)), x1 = int(ceilf((xa > xb ? xa : xb) + reach));
+  int y0 = int(floorf((ya < yb ? ya : yb) - reach)), y1 = int(ceilf((ya > yb ? ya : yb) + reach));
+  if (x0 < 0) x0 = 0;
+  if (y0 < 0) y0 = 0;
+  if (x1 >= LAYOUT_VIEW_W) x1 = LAYOUT_VIEW_W - 1;
+  if (y1 >= LAYOUT_VIEW_H) y1 = LAYOUT_VIEW_H - 1;
+  if (x0 < box.x0) box.x0 = x0;
+  if (y0 < box.y0) box.y0 = y0;
+  if (x1 > box.x1) box.x1 = x1;
+  if (y1 > box.y1) box.y1 = y1;
+}
+
+void maskPut(int x, int y, float cover) {
+  if (cover <= 0) return;
+  uint8_t v = cover >= 1 ? 255 : uint8_t(cover * 255);
+  uint8_t& m = layoutMask[y * LAYOUT_VIEW_W + x];
+  if (v > m) m = v;
+}
+
+// Marks the pixels of a stroke from a to b with rounded ends.
+void maskSegment(float xa, float ya, float xb, float yb, float half) {
+  MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
+  maskGrow(box, xa, ya, xb, yb, half + 1);
+  float dx = xb - xa, dy = yb - ya, len2 = dx * dx + dy * dy;
+  for (int y = box.y0; y <= box.y1; y++) {
+    for (int x = box.x0; x <= box.x1; x++) {
+      float px = x + 0.5f - xa, py = y + 0.5f - ya;
+      float t = len2 > 0 ? (px * dx + py * dy) / len2 : 0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      float ex = px - t * dx, ey = py - t * dy;
+      maskPut(x, y, half + 0.5f - sqrtf(ex * ex + ey * ey));
+    }
+  }
+}
+
+void maskRing(float cx, float cy, float r, float half) {
+  MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
+  maskGrow(box, cx - r, cy - r, cx + r, cy + r, half + 1);
+  for (int y = box.y0; y <= box.y1; y++) {
+    for (int x = box.x0; x <= box.x1; x++) {
+      float ex = x + 0.5f - cx, ey = y + 0.5f - cy;
+      maskPut(x, y, half + 0.5f - fabsf(sqrtf(ex * ex + ey * ey) - r));
+    }
+  }
+}
+
+// Paints the marked pixels of the box in one colour and clears the marks.
+void maskPaint(const MaskBox& box, uint32_t color) {
+  lv_color_t c = C(color);
+  for (int y = box.y0; y <= box.y1; y++) {
+    uint8_t* m = &layoutMask[y * LAYOUT_VIEW_W + box.x0];
+    lv_color_t* p = &layoutPixels[y * LAYOUT_VIEW_W + box.x0];
+    for (int x = box.x0; x <= box.x1; x++, m++, p++) {
+      if (*m == 255) *p = c;
+      else if (*m) *p = lv_color_mix(c, *p, *m);
+      *m = 0;
+    }
+  }
+}
+
+void layoutLine(const LayoutLine& ln, float width, uint32_t color) {
+  MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
+  const LayoutPoint* pt = &kLayoutPoints[ln.first];
+  for (int i = 0; i + 1 < ln.count; i++) {
+    float xa = pt[i].x / 8.0f, ya = pt[i].y / 8.0f, xb = pt[i + 1].x / 8.0f, yb = pt[i + 1].y / 8.0f;
+    maskSegment(xa, ya, xb, yb, width / 2);
+    maskGrow(box, xa, ya, xb, yb, width / 2 + 1);
+  }
+  maskPaint(box, color);
+}
+
+bool layoutRender(const LayoutInfo& li) {
+  const size_t count = size_t(LAYOUT_VIEW_W) * LAYOUT_VIEW_H;
+  if (!layoutPixels) layoutPixels = static_cast<lv_color_t*>(layoutAlloc(count * sizeof(lv_color_t)));
+  if (!layoutMask) layoutMask = static_cast<uint8_t*>(layoutAlloc(count));
+  if (!layoutPixels || !layoutMask) return false;
+  memset(layoutMask, 0, count);
+  for (size_t i = 0; i < count; i++) layoutPixels[i] = C(COL_PANEL);
+
+  float width = li.lineWidth / 8.0f;
+  // Track on the floor first. Bridges go on top with a dark gap and a coloured edge so the crossing reads.
   for (int pass = 0; pass < 2; pass++) {
-    for (int i = 0; i < li.lineCount; i++) {
+    for (int i = 0; i < li.lineCount && pass == 1; i++) {
       const LayoutLine& ln = kLayoutLines[li.firstLine + i];
-      bool up = ln.kind & 0x80;
-      if (up != (pass == 1)) continue;
-      if (up) layoutLine(view, ln, li.lineWidth + 8, COL_PANEL);
+      if (ln.kind & 0x80) layoutLine(ln, width + 8, COL_PANEL);
     }
     for (int i = 0; i < li.lineCount && pass == 1; i++) {
       const LayoutLine& ln = kLayoutLines[li.firstLine + i];
-      if (ln.kind & 0x80) layoutLine(view, ln, li.lineWidth + 4, LAYOUT_BRIDGE_EDGE);
+      if (ln.kind & 0x80) layoutLine(ln, width + 4, LAYOUT_BRIDGE_EDGE);
     }
     for (int i = 0; i < li.lineCount; i++) {
       const LayoutLine& ln = kLayoutLines[li.firstLine + i];
       bool up = ln.kind & 0x80;
       if (up != (pass == 1)) continue;
-      layoutLine(view, ln, li.lineWidth, LAYOUT_COLORS[(ln.kind & 0x0f) <= 8 ? (ln.kind & 0x0f) : 0]);
+      layoutLine(ln, width, LAYOUT_COLORS[(ln.kind & 0x0f) <= 8 ? (ln.kind & 0x0f) : 0]);
     }
   }
   for (int i = 0; i < li.loopCount; i++) {
     const LayoutLoop& lp = kLayoutLoops[li.firstLoop + i];
-    lv_obj_t* ring = lv_obj_create(view);
-    lv_obj_set_size(ring, lp.r * 2, lp.r * 2);
-    lv_obj_set_pos(ring, lp.x - lp.r, lp.y - lp.r);
-    lv_obj_set_style_radius(ring, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(ring, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_color(ring, C(LAYOUT_COLORS[7]), 0);
-    lv_obj_set_style_border_width(ring, li.lineWidth > 8 ? 5 : 4, 0);
-    lv_obj_clear_flag(ring, LV_OBJ_FLAG_SCROLLABLE);
+    float cx = lp.x / 8.0f, cy = lp.y / 8.0f, r = lp.r / 8.0f, half = width > 8 ? 2.5f : 2.0f;
+    MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
+    maskRing(cx, cy, r, half);
+    maskGrow(box, cx - r, cy - r, cx + r, cy + r, half + 1);
+    maskPaint(box, LAYOUT_COLORS[7]);
   }
+  return true;
+}
+
+void layoutDraw(lv_obj_t* scr, const LayoutInfo& li) {
+  lv_obj_t* view = panel(scr, 6, HEADER_H + 4, LAYOUT_VIEW_W, LAYOUT_VIEW_H, COL_PANEL);
+  if (!layoutRender(li)) return;
+  layoutImage.header.cf = LV_IMG_CF_TRUE_COLOR;
+  layoutImage.header.always_zero = 0;
+  layoutImage.header.w = LAYOUT_VIEW_W;
+  layoutImage.header.h = LAYOUT_VIEW_H;
+  layoutImage.data_size = uint32_t(LAYOUT_VIEW_W) * LAYOUT_VIEW_H * sizeof(lv_color_t);
+  layoutImage.data = reinterpret_cast<const uint8_t*>(layoutPixels);
+  lv_img_cache_invalidate_src(&layoutImage);
+  lv_obj_set_style_clip_corner(view, true, 0);
+  lv_obj_t* img = lv_img_create(view);
+  lv_img_set_src(img, &layoutImage);
+  lv_obj_set_pos(img, 0, 0);
 }
 
 void layoutStep(lv_event_t* e) {
@@ -1089,7 +1193,6 @@ void uiShowLayouts() {
              unsigned(li.lapMm[0] % 1000 / 10));
   lv_obj_t* lap = cell(scr, &font_ui_24, COL_BEST, W - 12 - 250, y, 250, LV_TEXT_ALIGN_RIGHT);
   lv_label_set_text(lap, buf);
-  if (li.needsParts) label(scr, T(S_LAYOUT_BUY), &font_ui_14, COL_ACCENT, 12, y + 32);
   show(scr, SCR_LAYOUT);
 }
 
