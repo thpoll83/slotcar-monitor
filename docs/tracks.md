@@ -39,7 +39,8 @@ no sizes for them. Check these on your parts before building:
   crossing itself. It counts one support pair per joint.
 - A looping is the pink ring. Seen from above, the car leaves it one track
   width (114 mm) beside the point where it entered, at the same place along
-  the straight. The script wants 137 cm of plain straight before a looping,
+  the straight. Lap lengths do not include the way through the looping
+  itself, so the real lap is longer by the length of the looping track. The script wants 137 cm of plain straight before a looping,
   with no lane change on it, and a straight after it.
 
 Not used: lane change section 20061609 and single-lane pieces.

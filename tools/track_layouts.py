@@ -166,7 +166,7 @@ def check(name, tracks, area_mm, housing):
         codes = plain(codes)
         i = codes.index("T")
         for nb in (codes[i - 1], codes[(i + 1) % len(codes)]):
-            if PIECES[nb][1] == "c":
+            if PIECES[nb][1] != "s":
                 sys.exit(f"{name}: track {ti} has a curve next to the start piece. The housing needs a straight on both sides.")
     longest = 0
     for ti, (codes, _, _, _) in enumerate(tracks):
@@ -184,12 +184,18 @@ def check(name, tracks, area_mm, housing):
             if total > MAX_RUN_INTO_CURVE_1 and PIECES[c][2] < 2:
                 sys.exit(f"{name}: track {ti}: a straight of {total * U:.0f} mm ends in a curve 1. Use curve 2 there or shorten it.")
             pos = 0
-            for r in run:
+            for ri, r in enumerate(run):
                 if r in ("D", "WL", "WR") and (pos < LANE_CHANGE_GAP or total - pos - PIECES[r][2] < LANE_CHANGE_GAP):
                     sys.exit(f"{name}: track {ti}: lane change {r} is closer than {LANE_CHANGE_GAP * U:.0f} mm to a curve.")
                 if r in ("OL", "OR"):
-                    before = run[:run.index(r)]
-                    if pos < LOOP_APPROACH or total - pos < LANE_CHANGE_GAP or any(b in ("D", "WL", "WR", "X", "Xc") for b in before):
+                    # the pieces inside the run-up, counted back from the looping
+                    approach, left = [], LOOP_APPROACH
+                    for b in reversed(run[:ri]):
+                        if left <= 0:
+                            break
+                        approach.append(b)
+                        left -= PIECES[b][2]
+                    if pos < LOOP_APPROACH or total - pos < LANE_CHANGE_GAP or any(b in ("D", "WL", "WR", "X", "Xc", "OL", "OR") for b in approach):
                         sys.exit(f"{name}: track {ti}: a looping needs {LOOP_APPROACH * U:.0f} mm of plain straight before it and a straight after it.")
                 pos += PIECES[r][2]
             run = []
@@ -574,7 +580,8 @@ no sizes for them. Check these on your parts before building:
   crossing itself. It counts one support pair per joint.
 - A looping is the pink ring. Seen from above, the car leaves it one track
   width (114 mm) beside the point where it entered, at the same place along
-  the straight. The script wants 137 cm of plain straight before a looping,
+  the straight. Lap lengths do not include the way through the looping
+  itself, so the real lap is longer by the length of the looping track. The script wants 137 cm of plain straight before a looping,
   with no lane change on it, and a straight after it.
 
 Not used: lane change section 20061609 and single-lane pieces.
