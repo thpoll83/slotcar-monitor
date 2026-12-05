@@ -347,6 +347,14 @@ LAYOUTS.append(("9-wide-four-lane-oval", "Wide four-lane oval (needs 4 more curv
                 [(in4, (0.0, 1.5), 0, False), (out4, (0.0, 0.5), 0, False)], (1, "R")))
 
 
+# 10. Needs 16 more curve 1/45: twin figure eight with round loops.
+round8 = rep_codes("s", "T", "S", "D", "S", "l1", "S", "X", "S", "r1", "S", "WL", "S", "r1", "S", "r1", "r1", "S", "r1", "S", "WR", "S", "r1", "S", "s", "Xc", "S", "s",
+                   "l1", ("S", 4), "l1", "S", "l1", "l1", "S", "l1")
+LAYOUTS.append(("10-twin-round-figure-eight", "Twin round figure eight (needs 16 more curve 1/45)",
+                "To buy: 16 x curve 1/45 (20061611). Two mirrored figure eights with five-sided loops, built from curve 1/45 only. The two ways cross diagonally on a junction, so mind the crossing. No straight is longer than 1.4 m, and every corner is a gentle 45 degrees except the two loop ends.",
+                twin(round8), (0, "L")))
+
+
 HEADER = """# Track ideas
 
 Layouts for Carrera GO!!! / DIGITAL 143 track with the Control Unit 30352 on a
