@@ -3,7 +3,7 @@
 
 LVGL's built-in Montserrat fonts have neither umlauts nor Hangul. These fonts
 hold Latin-1 from Montserrat plus every Hangul character that appears in
-lib/core/i18n.h and lib/ui/ui.cpp, taken from NanumGothic. They fall back to
+lib/core/i18n.h, lib/ui/ui.cpp and lib/ui/layout_data.h, taken from NanumGothic. They fall back to
 the built-in font of the same size for the LV_SYMBOL_* icons.
 
 Run again after changing Korean texts:
@@ -34,7 +34,8 @@ ICONS = {
     "user-astronaut": 0xF4FB, "road": 0xF018, "wifi": 0xF1EB, "cog": 0xF013,
 }
 TEXT_SOURCES = [os.path.join(HERE, "..", "lib", "core", "i18n.h"),
-                os.path.join(HERE, "..", "lib", "ui", "ui.cpp")]
+                os.path.join(HERE, "..", "lib", "ui", "ui.cpp"),
+                os.path.join(HERE, "..", "lib", "ui", "layout_data.h")]
 
 
 def hangul_used():

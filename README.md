@@ -82,24 +82,26 @@ carries serial data at 5 V logic level, 19200 baud, 8N1. The same socket also
 carries the track voltage (about 15 V). Connect three wires only.
 
 On the board, use connector **P3**: the 4-pin JST 1.25 mm socket next to the
-smaller 4-pin socket (HQ 1.0), on the side away from USB-C. The cable that
-comes with the board (JST to four single pins) fits it.
+smaller 4-pin socket (P4, 1.0 mm), on the bottom edge at the far end from
+USB-C. The cable that comes with the board (JST to four single pins) fits it.
+The pin names GND, 3V3, IO17, IO18 are printed above the socket.
 
-```
- Control Unit, PC socket                      Board, connector P3
+![Back of the board with connector P3 marked](docs/board_back.svg)
 
-   GND  ───────────────────────────────────►  pin 1  GND
-                                              pin 2  3.3 V   leave open
-   RX   ◄──────────────────────────────────   pin 3  IO17  (TX)
-   TX   ───[ 10 kΩ ]───┬───────────────────►  pin 4  IO18  (RX)
-                       │
-                    [ 20 kΩ ]
-                       │
-                      GND
-   +15V     leave open. It destroys the board.
+The drawing follows the photo of the open board on
+[done.land](https://done.land/components/microcontroller/families/esp/esp32/developmentboards/esp32-s3/guitionjc3248w535/).
 
- Power the board through USB-C (charger or power bank).
-```
+![Wiring between the Control Unit and the board](docs/wiring.svg)
+
+| Control Unit | Wire | Board, connector P3 |
+|---|---|---|
+| GND | direct | pin 1, GND |
+| | | pin 2, 3.3 V: leave open |
+| RX (data in) | direct | pin 3, IO17 (TX) |
+| TX (data out, 5 V) | through 10 kΩ, then 20 kΩ from that point to GND | pin 4, IO18 (RX) |
+| +15 V | leave open and insulate. It destroys the board. | |
+
+Power the board through USB-C (charger or power bank).
 
 The divider brings the CU's 5 V signal down to 3.3 V for the ESP32. The CU reads
 the ESP32's 3.3 V output as a valid high level.
@@ -472,12 +474,13 @@ below it. A pink ring marks a looping.
 
 The list button swaps the drawing for the parts list. "(buy 16)" marks pieces
 beyond the estimate in `tools/track_layouts.py`, and a red note under the
-footprint says that the layout needs extra parts. Layout names and parts are
-in English in all three languages.
+footprint says that the layout needs extra parts. Layout names and parts
+follow the language of the board. `docs/tracks.md` is in English.
 
 The drawings come from `tools/track_layouts.py`, which writes
 `lib/ui/layout_data.h` together with the page and the SVG files. Run it again
-after changing a layout.
+after changing a layout, then run `python3 tools/gen_fonts.py`, because the
+Korean names need their characters in the fonts.
 
 ### Records
 
