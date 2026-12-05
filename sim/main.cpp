@@ -166,6 +166,12 @@ int main(int argc, char** argv) {
   }
   shot(name("07_results"));
   uiShowRecords();     shot(name("08_records"));
+  uiShowTracks();      shot(name("12_tracks"));
+  uiSelectLayout(1, false);  uiShowLayouts(); shot(name("13_track_idea"));
+  uiSelectLayout(10, false); uiShowLayouts(); shot(name("14_track_idea_bridge"));
+  uiSelectLayout(14, false); uiShowLayouts(); shot(name("15_track_idea_looping"));
+  uiSelectLayout(9, true);   uiShowLayouts(); shot(name("16_track_idea_parts"));
+  uiSelectLayout(0, false);
 
   // Practice with fuel display.
   c.showFuel = true; cuMode = cu::MODE_FUEL;

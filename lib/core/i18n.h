@@ -66,6 +66,9 @@
   X(FIRMWARE, "Firmware", "Firmware", "펌웨어")                                                                \
   X(CU_VERSION, "Control Unit", "Control Unit", "컨트롤 유닛")                                                   \
   X(BEST_LAP, "Schnellste Runde", "Fastest lap", "가장 빠른 랩")                                                 \
+  X(LAYOUTS, "Bahnideen", "Track ideas", "트랙 아이디어") \
+  X(LAYOUT_LAP, "Runde", "Lap", "랩") \
+  X(LAYOUT_BUY, "Teile fehlen", "needs parts", "부품 필요") \
   X(OK, "OK", "OK", "확인")
 
 enum StrId : uint8_t {

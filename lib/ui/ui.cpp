@@ -1,5 +1,7 @@
 #include "ui.h"
 
+#include "layout_data.h"
+
 #include <stdio.h>
 #include <string.h>
 
@@ -31,7 +33,7 @@ const uint32_t COL_LIGHT_OFF = 0x3a1414;
 const uint32_t SLOT_COLORS[MAX_SLOTS] = {0xe53935, 0x1e88e5, 0xfdd835, 0x43a047, 0xfb8c00, 0xeceff1};
 
 enum Screen { SCR_NONE, SCR_HOME, SCR_LIST, SCR_EDIT, SCR_SETUP, SCR_LIVE, SCR_RESULTS, SCR_RECORDS,
-              SCR_SETTINGS, SCR_WIFI };
+              SCR_SETTINGS, SCR_WIFI, SCR_LAYOUT };
 Screen current = SCR_NONE;
 
 lv_color_t C(uint32_t hex) { return lv_color_hex(hex); }
@@ -374,6 +376,11 @@ void showList() {
                     showList);
          },
          nullptr, COL_ACCENT);
+  if (listIsTracks) {
+    char ideas[48];
+    snprintf(ideas, sizeof ideas, LV_SYMBOL_IMAGE "  %s", T(S_LAYOUTS));
+    button(bar, ideas, W - 60 - 176, 3, 170, 34, [](lv_event_t*) { uiShowLayouts(); });
+  }
   lv_obj_t* col = column(scr);
   for (int i = 0; i < listCount(); i++) {
     lv_obj_t* r = row(col);
@@ -833,6 +840,118 @@ void uiShowResults() {
          },
          nullptr, COL_ACCENT);
   show(scr, SCR_RESULTS);
+}
+
+// ---------------------------------------------------------------- track ideas
+namespace {
+
+int layoutIndex = 0;
+bool layoutShowParts = false;
+
+// Colours by LayoutLine kind, see layout_data.h.
+const uint32_t LAYOUT_COLORS[8] = {0x9aa4af, 0xe53935, 0xfb8c00, 0xfdd835, 0x9c6bff, 0x42a5f5, 0x26c6a6, 0xec5fa8};
+
+const uint32_t LAYOUT_BRIDGE_EDGE = 0xff7043;
+
+void layoutLine(lv_obj_t* parent, const LayoutLine& ln, int width, uint32_t color) {
+  lv_obj_t* l = lv_line_create(parent);
+  lv_line_set_points(l, &kLayoutPoints[ln.first], ln.count);
+  lv_obj_set_style_line_width(l, width, 0);
+  lv_obj_set_style_line_color(l, C(color), 0);
+  lv_obj_set_style_line_rounded(l, true, 0);
+}
+
+void layoutDraw(lv_obj_t* scr, const LayoutInfo& li) {
+  lv_obj_t* view = panel(scr, 6, HEADER_H + 4, LAYOUT_VIEW_W, LAYOUT_VIEW_H, COL_PANEL);
+  // Track on the floor first, bridges on top with a dark edge so the crossing reads.
+  for (int pass = 0; pass < 2; pass++) {
+    for (int i = 0; i < li.lineCount; i++) {
+      const LayoutLine& ln = kLayoutLines[li.firstLine + i];
+      bool up = ln.kind & 0x80;
+      if (up != (pass == 1)) continue;
+      if (up) layoutLine(view, ln, li.lineWidth + 8, COL_PANEL);
+    }
+    for (int i = 0; i < li.lineCount && pass == 1; i++) {
+      const LayoutLine& ln = kLayoutLines[li.firstLine + i];
+      if (ln.kind & 0x80) layoutLine(view, ln, li.lineWidth + 4, LAYOUT_BRIDGE_EDGE);
+    }
+    for (int i = 0; i < li.lineCount; i++) {
+      const LayoutLine& ln = kLayoutLines[li.firstLine + i];
+      bool up = ln.kind & 0x80;
+      if (up != (pass == 1)) continue;
+      layoutLine(view, ln, li.lineWidth, LAYOUT_COLORS[ln.kind & 7]);
+    }
+  }
+  for (int i = 0; i < li.loopCount; i++) {
+    const LayoutLoop& lp = kLayoutLoops[li.firstLoop + i];
+    lv_obj_t* ring = lv_obj_create(view);
+    lv_obj_set_size(ring, lp.r * 2, lp.r * 2);
+    lv_obj_set_pos(ring, lp.x - lp.r, lp.y - lp.r);
+    lv_obj_set_style_radius(ring, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_opa(ring, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_color(ring, C(LAYOUT_COLORS[7]), 0);
+    lv_obj_set_style_border_width(ring, li.lineWidth > 8 ? 5 : 4, 0);
+    lv_obj_clear_flag(ring, LV_OBJ_FLAG_SCROLLABLE);
+  }
+}
+
+void layoutStep(lv_event_t* e) {
+  layoutIndex = (layoutIndex + asInt(lv_event_get_user_data(e)) + LAYOUT_COUNT) % LAYOUT_COUNT;
+  uiShowLayouts();
+}
+
+}  // namespace
+
+void uiSelectLayout(int index, bool parts) {
+  layoutIndex = index < 0 ? 0 : index >= LAYOUT_COUNT ? LAYOUT_COUNT - 1 : index;
+  layoutShowParts = parts;
+}
+
+void uiShowLayouts() {
+  const LayoutInfo& li = kLayouts[layoutIndex];
+  lv_obj_t* scr = newScreen();
+  lv_obj_t* bar = header(scr, "", [](lv_event_t*) { uiShowTracks(); });
+  lv_obj_t* title = cell(bar, &font_ui_18, COL_TEXT, 60, 9, 200, LV_TEXT_ALIGN_LEFT);
+  lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);
+  lv_obj_set_size(title, 204, 24);
+  lv_label_set_text(title, li.name);
+  button(bar, layoutShowParts ? LV_SYMBOL_IMAGE : LV_SYMBOL_LIST, W - 214, 3, 48, 34,
+         [](lv_event_t*) {
+           layoutShowParts = !layoutShowParts;
+           uiShowLayouts();
+         },
+         nullptr, layoutShowParts ? COL_ACCENT : COL_PANEL2);
+  button(bar, LV_SYMBOL_LEFT, W - 160, 3, 44, 34, layoutStep, asPtr(-1));
+  lv_obj_t* pos = cell(bar, &font_ui_14, COL_DIM, W - 114, 11, 62, LV_TEXT_ALIGN_CENTER);
+  lv_label_set_text_fmt(pos, "%d / %d", layoutIndex + 1, int(LAYOUT_COUNT));
+  button(bar, LV_SYMBOL_RIGHT, W - 50, 3, 44, 34, layoutStep, asPtr(1));
+
+  if (layoutShowParts) {
+    lv_obj_t* box = panel(scr, 6, HEADER_H + 4, LAYOUT_VIEW_W, LAYOUT_VIEW_H, COL_PANEL);
+    lv_obj_add_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(box, LV_DIR_VER);
+    lv_obj_set_style_pad_all(box, 10, 0);
+    lv_obj_t* l = label(box, li.parts, &font_ui_14, COL_TEXT, 0, 0);
+    lv_obj_set_width(l, LAYOUT_VIEW_W - 24);
+    lv_obj_set_style_text_line_space(l, 5, 0);
+  } else {
+    layoutDraw(scr, li);
+  }
+
+  int y = HEADER_H + 4 + LAYOUT_VIEW_H + 8;
+  char buf[96];
+  snprintf(buf, sizeof buf, "%u x %u cm", unsigned(li.widthCm), unsigned(li.depthCm));
+  label(scr, buf, &font_ui_24, COL_TEXT, 12, y);
+  if (li.lapMm[1])
+    snprintf(buf, sizeof buf, "%s %u.%02u / %u.%02u m", T(S_LAYOUT_LAP), unsigned(li.lapMm[0] / 1000),
+             unsigned(li.lapMm[0] % 1000 / 10), unsigned(li.lapMm[1] / 1000), unsigned(li.lapMm[1] % 1000 / 10));
+  else
+    snprintf(buf, sizeof buf, "%s %u.%02u m", T(S_LAYOUT_LAP), unsigned(li.lapMm[0] / 1000),
+             unsigned(li.lapMm[0] % 1000 / 10));
+  lv_obj_t* lap = cell(scr, &font_ui_24, COL_BEST, W - 12 - 250, y, 250, LV_TEXT_ALIGN_RIGHT);
+  lv_label_set_text(lap, buf);
+  if (li.needsParts) label(scr, T(S_LAYOUT_BUY), &font_ui_14, COL_ACCENT, 12, y + 32);
+  show(scr, SCR_LAYOUT);
 }
 
 // ---------------------------------------------------------------- records

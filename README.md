@@ -330,6 +330,7 @@ flowchart TD
     Home --> Settings[Settings]
     Drivers --> Editor[Name editor]
     Tracks --> Editor
+    Tracks --> Ideas[Track ideas]
     Settings --> Wifi[Wi-Fi]
     Wifi --> Editor
     Setup -->|START| Lights[Start lights]
@@ -428,6 +429,36 @@ The final order with laps and best laps. A new track record gets its own line
 and is saved. Rematch (Nochmal) starts the same race again and goes straight to
 the start lights. Menu (Menü) returns to Home.
 
+### Track ideas
+
+![Tracks](docs/screens/12_tracks_en.png)
+
+The Tracks list has a "Track ideas" button at the top. It opens the fifteen
+layouts from [docs/tracks.md](docs/tracks.md) on the board itself.
+
+![Track idea](docs/screens/13_track_idea_en.png)
+
+The arrows at the top right step through the layouts. Below the drawing are
+the footprint and the lap length. Colours: red = start, orange = double lane
+change, yellow = single lane change, blue = curve 2, green = banked curve 2.
+
+![Bridge](docs/screens/14_track_idea_bridge_en.png)
+![Looping](docs/screens/15_track_idea_looping_en.png)
+
+A raised section on supports has an orange edge and is drawn over the track
+below it. A pink ring marks a looping.
+
+![Parts](docs/screens/16_track_idea_parts_en.png)
+
+The list button swaps the drawing for the parts list. "(buy 16)" marks pieces
+beyond the estimate in `tools/track_layouts.py`, and a red note under the
+footprint says that the layout needs extra parts. Layout names and parts are
+in English in all three languages.
+
+The drawings come from `tools/track_layouts.py`, which writes
+`lib/ui/layout_data.h` together with the page and the SVG files. Run it again
+after changing a layout.
+
 ### Records
 
 ![Records](docs/screens/08_records_en.png)
@@ -473,7 +504,8 @@ src        ESP32: display, storage, Wi-Fi, web view, OTA
 sim        PC renderer for the screens
 test       unit tests:  pio test -e native
 tools      font generator (umlauts and Hangul for LVGL)
-           track_layouts.py: checks and draws the layouts in docs/tracks.md
+           track_layouts.py: checks and draws the layouts in docs/tracks.md,
+           writes lib/ui/layout_data.h for the track ideas screen
 ```
 
 ## Languages
