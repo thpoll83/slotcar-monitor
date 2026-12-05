@@ -16,9 +16,10 @@ curve 2, green = banked curve 2, pink = curve 3, turquoise = cross switch, grey 
 Every layout has at least a 1/3 straight before and after the start piece.
 A curve does not fit there, because the Control Unit housing is in the way.
 
-The four-lane layouts use two start pieces side by side on the Control Unit.
-Each pair of lanes is its own track. Cars cannot move from one track to the
-other.
+The four-lane layouts use two start pieces side by side on the one Control
+Unit, which feeds both. Each pair of lanes is its own track. Cars cannot move
+from one track to the other, except in the linked layouts (16 to 18), where a
+cross switch joins the two tracks.
 
 Checked sizes: straights 342 and 114 mm, curve 1 and curve 2, double lane
 change 456 mm (Carrera's product pages), single lane change 456 mm (dealer
