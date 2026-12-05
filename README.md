@@ -472,10 +472,9 @@ below it. A pink ring marks a looping.
 
 ![Parts](docs/screens/16_track_idea_parts_en.png)
 
-The list button swaps the drawing for the parts list. "(buy 16)" marks pieces
-beyond the estimate in `tools/track_layouts.py`, and a red note under the
-footprint says that the layout needs extra parts. Layout names and parts
-follow the language of the board. `docs/tracks.md` is in English.
+The list button swaps the drawing for the parts list. Layout names and parts
+follow the language of the board. `docs/tracks.md` is in English and lists
+the pieces to buy for each layout.
 
 The drawings come from `tools/track_layouts.py`, which writes
 `lib/ui/layout_data.h` together with the page and the SVG files. Run it again
