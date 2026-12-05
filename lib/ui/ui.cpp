@@ -849,7 +849,7 @@ int layoutIndex = 0;
 bool layoutShowParts = false;
 
 // Colours by LayoutLine kind, see layout_data.h.
-const uint32_t LAYOUT_COLORS[8] = {0x9aa4af, 0xe53935, 0xfb8c00, 0xfdd835, 0x9c6bff, 0x42a5f5, 0x26c6a6, 0xec5fa8};
+const uint32_t LAYOUT_COLORS[9] = {0x9aa4af, 0xe53935, 0xfb8c00, 0xfdd835, 0x9c6bff, 0x42a5f5, 0x26c6a6, 0xec5fa8, 0x00bcd4};
 
 const uint32_t LAYOUT_BRIDGE_EDGE = 0xff7043;
 
@@ -879,7 +879,7 @@ void layoutDraw(lv_obj_t* scr, const LayoutInfo& li) {
       const LayoutLine& ln = kLayoutLines[li.firstLine + i];
       bool up = ln.kind & 0x80;
       if (up != (pass == 1)) continue;
-      layoutLine(view, ln, li.lineWidth, LAYOUT_COLORS[ln.kind & 7]);
+      layoutLine(view, ln, li.lineWidth, LAYOUT_COLORS[(ln.kind & 0x0f) <= 8 ? (ln.kind & 0x0f) : 0]);
     }
   }
   for (int i = 0; i < li.loopCount; i++) {
