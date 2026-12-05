@@ -48,7 +48,7 @@ lanes line up at the start and each pair of lanes is its own track.
 | [Twin hexagon](docs/tracks.md) | <img src="docs/tracks/7-twin-hexagon.svg" width="260" alt="Twin hexagon"> | 231 x 188 cm | 5.18 m | nothing |
 | [Twin wide oval](docs/tracks.md) | <img src="docs/tracks/8-twin-wide-oval.svg" width="260" alt="Twin wide oval"> | 376 x 137 cm | 7.95 m | 8 x curve 2/45 (20061617) |
 | [Wide four-lane oval](docs/tracks.md) | <img src="docs/tracks/9-wide-four-lane-oval.svg" width="260" alt="Wide four-lane oval"> | 399 x 114 cm | 7.95 m and 8.66 m | 4 x curve 2/45 (20061617) and 8 x curve 3/45 (20061645) |
-| [Twin round figure eight](docs/tracks.md) | <img src="docs/tracks/10-twin-round-figure-eight.svg" width="260" alt="Twin round figure eight"> | 442 x 188 cm | 10.05 m | 16 x curve 1/45 (20061611) |
+| [Twin round figure eight](docs/tracks.md) | <img src="docs/tracks/10-twin-round-figure-eight.svg" width="260" alt="Twin round figure eight"> | 441 x 188 cm | 10.05 m | 16 x curve 1/45 (20061611) |
 
 ## Status
 
