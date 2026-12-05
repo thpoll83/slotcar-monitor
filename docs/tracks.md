@@ -10,7 +10,7 @@ script to change it.
 
 Colours in the drawings: red = start piece with driving direction, orange =
 double lane change, yellow = single lane change, violet = junction, blue =
-curve 2, green = banked curve 2, pink = curve 3, grey = a 90 degree bend made of two curve
+curve 2, green = banked curve 2, pink = curve 3, turquoise = cross switch, grey = a 90 degree bend made of two curve
 1/45 pieces or a single curve 1/45, black = standard pieces. White marks show the piece joints.
 
 Every layout has at least a 1/3 straight before and after the start piece.
@@ -43,7 +43,16 @@ no sizes for them. Check these on your parts before building:
   itself, so the real lap is longer by the length of the looping track. The script wants 137 cm of plain straight before a looping,
   with no lane change on it, and a straight after it.
 
-Not used: lane change section 20061609 and single-lane pieces.
+The cross switch (turquoise) links the two tracks of a four-lane layout. A
+double lane change lies across the seam between the tracks and takes the two
+inner lanes. Two 1/3 straights extend it to 684 mm. Two single-lane straights
+(342 mm, from set 20061657) on each side carry the outer lanes. A car on an
+inner lane can then move to the other track, and with the normal lane changes
+it reaches all four lanes. The two tracks no longer need the same lap length.
+Not tried here: whether the lane change and the 1/3 straights plug in firmly
+across the seam between two tracks.
+
+Not used: lane change section 20061609.
 
 Any standard straight plus a 1/3 straight on the same run can be swapped for a
 lane change (456 mm), and the other way round, as long as rule 2 below holds.
@@ -389,3 +398,66 @@ Footprint 308 x 239 cm. Lap length 19.38 m. Longest straight 2.39 m.
 | DIGITAL 143 lane change left, 456 mm | 2 | 3 |
 | DIGITAL 143 lane change right, 456 mm | 2 | 3 |
 | Looping | 2 | 6 |
+
+## Linked speedway
+
+The twin speedway with a cross switch on the start straight. A car can move from one track to the other there, so all four lanes are one circuit.
+
+![Linked speedway](tracks/16-linked-speedway.svg)
+
+Footprint 331 x 205 cm. Lap length 7.67 m. Longest straight 2.74 m.
+
+| Piece | Needed | You have |
+|---|---:|---:|
+| Standard straight, 342 mm | 20 | 40 |
+| 1/3 straight, 114 mm | 12 | 14 |
+| Start piece on the Control Unit, 114 mm | 2 | 2 |
+| Curve 1/90 | 8 | 24 |
+| Curve 2/45 | 4 | 4 |
+| Banked curve 2/45 | 4 | 4 |
+| DIGITAL 143 double lane change, 456 mm | 1 | 2 |
+| DIGITAL 143 lane change left, 456 mm | 2 | 3 |
+| DIGITAL 143 lane change right, 456 mm | 2 | 3 |
+| Single-lane straight, 342 mm | 4 | 10 |
+
+## Linked grand prix and speedway
+
+Two different tracks side by side: the grand prix above, the speedway below, joined by a cross switch. The laps differ by about half a metre, so the choice of track becomes part of the race.
+
+![Linked grand prix and speedway](tracks/17-linked-grand-prix-and-speedway.svg)
+
+Footprint 365 x 205 cm. Lap length 7.67 m and 8.21 m. Longest straight 3.08 m.
+
+| Piece | Needed | You have |
+|---|---:|---:|
+| Standard straight, 342 mm | 20 | 40 |
+| 1/3 straight, 114 mm | 12 | 14 |
+| Start piece on the Control Unit, 114 mm | 2 | 2 |
+| Curve 1/90 | 10 | 24 |
+| Curve 2/45 | 4 | 4 |
+| Banked curve 2/45 | 4 | 4 |
+| DIGITAL 143 double lane change, 456 mm | 1 | 2 |
+| DIGITAL 143 lane change left, 456 mm | 2 | 3 |
+| DIGITAL 143 lane change right, 456 mm | 2 | 3 |
+| Single-lane straight, 342 mm | 4 | 10 |
+
+## Linked eight and hexagon
+
+A figure eight with a junction above, a hexagon below, joined by a cross switch right after the start. The eight is the longer and trickier way round, the hexagon the short one. Uses all eight curve 1/45.
+
+![Linked eight and hexagon](tracks/18-linked-eight-and-hexagon.svg)
+
+Footprint 369 x 140 cm. Lap length 5.18 m and 7.31 m. Longest straight 1.37 m.
+
+| Piece | Needed | You have |
+|---|---:|---:|
+| Standard straight, 342 mm | 15 | 40 |
+| 1/3 straight, 114 mm | 13 | 14 |
+| Start piece on the Control Unit, 114 mm | 2 | 2 |
+| Curve 1/90 | 6 | 24 |
+| Curve 1/45 | 8 | 8 |
+| DIGITAL 143 double lane change, 456 mm | 1 | 2 |
+| DIGITAL 143 lane change left, 456 mm | 1 | 3 |
+| DIGITAL 143 lane change right, 456 mm | 2 | 3 |
+| Junction, 342 mm | 1 | 2 |
+| Single-lane straight, 342 mm | 4 | 10 |

@@ -42,6 +42,11 @@ PIECES = {
 }
 # "OL" / "OR": a looping. Seen from above the car comes out one track width to the left or right of where it went in.
 PIECES["OL"] = PIECES["OR"] = ("Looping", "o", 0)
+# "Q": cross switch, 684 mm. Where two tracks lie side by side, a double lane change sits across the seam
+# between them and takes the two inner lanes. Two 1/3 straights extend it to 684 mm, and two single-lane
+# straights on each side carry the outer lanes. Each of the two tracks holds one "Q" at the same place.
+PIECES["Q"] = ("Cross switch", "s", 6)
+CROSS_PARTS = {"DIGITAL 143 double lane change, 456 mm": 0.5, "1/3 straight, 114 mm": 1, "Single-lane straight, 342 mm": 2}
 MARKS = ("^", "v")   # "^" starts an elevated section on supports, "v" ends it
 
 
@@ -57,7 +62,7 @@ HALF = ("l1", "r1", "l2", "r2", "bl", "br", "l3", "r3")       # these turn 45 de
 LEFT = ("L", "l", "L2", "B2L", "L3", "l1", "l2", "bl", "l3")
 PER_CORNER = {"l": 2, "r": 2, "L2": 2, "R2": 2, "B2L": 2, "B2R": 2, "L3": 2, "R3": 2}
 COLORS = {"T": "#d6221a", "D": "#e08a00", "WL": "#e0b000", "WR": "#e0b000", "X": "#7a4fd0", "Xc": "#7a4fd0", "l": "#3d444c", "r": "#3d444c",
-          "OL": "#c23b8a", "OR": "#c23b8a",
+          "OL": "#c23b8a", "OR": "#c23b8a", "Q": "#00a3c4",
           "L2": "#1f6fb5", "R2": "#1f6fb5", "B2L": "#1a9a8a", "B2R": "#1a9a8a", "L3": "#b5327a", "R3": "#b5327a",
           "l1": "#3d444c", "r1": "#3d444c", "l2": "#1f6fb5", "r2": "#1f6fb5", "bl": "#1a9a8a", "br": "#1a9a8a", "l3": "#b5327a", "r3": "#b5327a"}
 DIRS = [(math.cos(math.radians(45 * i)), math.sin(math.radians(45 * i))) for i in range(8)]  # E NE N NW W SW S SE
@@ -72,7 +77,8 @@ MAX_GAP_MM = 4.0           # diagonals do not always close exactly; the joints t
 OWNED = {"Standard straight, 342 mm": 40, "1/3 straight, 114 mm": 14, "Start piece on the Control Unit, 114 mm": 2,
          "Curve 1/90": 24, "Curve 1/45": 8, "Curve 2/45": 4, "Banked curve 2/45": 4,
          "DIGITAL 143 double lane change, 456 mm": 2, "DIGITAL 143 lane change left, 456 mm": 3,
-         "DIGITAL 143 lane change right, 456 mm": 3, "Junction, 342 mm": 2, "Curve 3/45": 0, "Looping": 6, "Support pairs": 30}
+         "DIGITAL 143 lane change right, 456 mm": 3, "Junction, 342 mm": 2, "Curve 3/45": 0, "Looping": 6, "Support pairs": 30,
+         "Single-lane straight, 342 mm": 10}
 
 
 def walk(codes, start=(0.0, 0.5), heading=0):
@@ -161,7 +167,7 @@ def housing_rect(tracks, housing):
 
 def check(name, tracks, area_mm, housing):
     """tracks: list of (codes, start, heading, mirror). Returns report dict; exits on a geometry error."""
-    all_pts, lengths, counts, gaps = [], [], {}, []
+    all_pts, lengths, counts, gaps, crosses = [], [], {}, [], []
     for ti, (codes, _, _, _) in enumerate(tracks):
         codes = plain(codes)
         i = codes.index("T")
@@ -185,7 +191,7 @@ def check(name, tracks, area_mm, housing):
                 sys.exit(f"{name}: track {ti}: a straight of {total * U:.0f} mm ends in a curve 1. Use curve 2 there or shorten it.")
             pos = 0
             for ri, r in enumerate(run):
-                if r in ("D", "WL", "WR") and (pos < LANE_CHANGE_GAP or total - pos - PIECES[r][2] < LANE_CHANGE_GAP):
+                if r in ("D", "WL", "WR", "Q") and (pos < LANE_CHANGE_GAP or total - pos - PIECES[r][2] < LANE_CHANGE_GAP):
                     sys.exit(f"{name}: track {ti}: lane change {r} is closer than {LANE_CHANGE_GAP * U:.0f} mm to a curve.")
                 if r in ("OL", "OR"):
                     # the pieces inside the run-up, counted back from the looping
@@ -195,7 +201,7 @@ def check(name, tracks, area_mm, housing):
                             break
                         approach.append(b)
                         left -= PIECES[b][2]
-                    if pos < LOOP_APPROACH or total - pos < LANE_CHANGE_GAP or any(b in ("D", "WL", "WR", "X", "Xc", "OL", "OR") for b in approach):
+                    if pos < LOOP_APPROACH or total - pos < LANE_CHANGE_GAP or any(b in ("D", "WL", "WR", "Q", "X", "Xc", "OL", "OR") for b in approach):
                         sys.exit(f"{name}: track {ti}: a looping needs {LOOP_APPROACH * U:.0f} mm of plain straight before it and a straight after it.")
                 pos += PIECES[r][2]
             run = []
@@ -224,12 +230,17 @@ def check(name, tracks, area_mm, housing):
                             sys.exit(f"{name}: track {ti}: a bridge crosses on plain straights only, found {cu} over {cl}.")
         sign = -1 if mirror else 1
         all_pts.append([(x, sign * y) for x, y, _, _ in pts])
+        crosses += [((d[0] + d[2]) / 2, sign * (d[1] + d[3]) / 2) for c, _, d in segs if c == "Q"]
         ups = [c for c, _, _ in segs if isinstance(c, Up)]
         if ups:
             counts["Support pairs"] = counts.get("Support pairs", 0) + len(ups) + 1   # one pair under every joint
         for c in plain(codes):
             if c == "Xc":
                 continue  # the same junction piece as its "X"
+            if c == "Q":
+                for label, n in CROSS_PARTS.items():
+                    counts[label] = counts.get(label, 0) + n
+                continue
             if mirror and c in ("WL", "WR"):
                 c = "WR" if c == "WL" else "WL"  # a mirrored left lane change is a right one
             label = PIECES[c][0]
@@ -238,6 +249,11 @@ def check(name, tracks, area_mm, housing):
         mids = {k: sorted((round((d[0] + d[2]) / 2, 3), round((d[1] + d[3]) / 2, 3)) for c, _, d in segs if c == k) for k in ("X", "Xc")}
         if mids["X"] != mids["Xc"]:
             sys.exit(f"{name}: track {ti}: junction centres do not match: {mids}")
+    # every cross switch needs its other half on the neighbouring track, exactly one track width away
+    for (x, y) in crosses:
+        if sum(1 for (x2, y2) in crosses if abs(math.hypot(x - x2, y - y2) - 1) < 0.01) != 1:
+            sys.exit(f"{name}: the cross switch near ({x:.1f}, {y:.1f}) has no partner on the track beside it")
+    counts = {k: (int(v) if float(v).is_integer() else v) for k, v in counts.items()}
     # different tracks must not touch each other
     for a in range(len(all_pts)):
         for b in range(a + 1, len(all_pts)):
@@ -457,11 +473,30 @@ LAYOUTS.append(("15-long-looping-track", "Long looping track",
                 [(loop2, (0.0, 0.5), 0, False)], (0, "L")))
 
 
+# 16-18. Linked layouts: a cross switch on the start straight joins the two tracks.
+link1 = rep_codes("s", "T", "S", "S", "Q", "S", "S", "S", "s", "L2", "L2", "S", "WL", "S", "R", "L", "S", "WR", "S", "s", "L", "S", "s", "s", "L")
+LAYOUTS.append(("16-linked-speedway", "Linked speedway",
+                "The twin speedway with a cross switch on the start straight. A car can move from one track to the other there, so all four lanes are one circuit.",
+                twin(link1), (0, "L")))
+
+link_gp = rep_codes("s", "T", "S", "S", "Q", ("S", 4), "s", "L2", "L2", "S", "WL", "S", "R", "L", "S", "WR", "S", "L", "s", "R", "s", "L", "s", "L")
+link_sp = [{"L2": "B2L"}.get(c, c) for c in link1]
+LAYOUTS.append(("17-linked-grand-prix-and-speedway", "Linked grand prix and speedway",
+                "Two different tracks side by side: the grand prix above, the speedway below, joined by a cross switch. The laps differ by about half a metre, so the choice of track becomes part of the race.",
+                [(link_gp, (0.0, 0.5), 0, False), (link_sp, (0.0, 0.5), 0, True)], (0, "L")))
+
+link_8 = rep_codes("s", "T", "s", "Q", "S", "l1", "X", "r1", "S", "WL", "S", "R", "R", "S", "S", "S", "s", "r1", "s", "Xc", "s", "l1", "S", "WR", "S", "s", "s", "L", "L")
+link_hex = rep_codes("s", "T", "s", "Q", "S", "l1", "S", "L", "S", "l1", "s", "S", "WL", "S", "s", "l1", "S", "L", "S", "l1")
+LAYOUTS.append(("18-linked-eight-and-hexagon", "Linked eight and hexagon",
+                "A figure eight with a junction above, a hexagon below, joined by a cross switch right after the start. The eight is the longer and trickier way round, the hexagon the short one. Uses all eight curve 1/45.",
+                [(link_8, (0.0, 0.5), 0, False), (link_hex, (0.0, 0.5), 0, True)], (0, "L")))
+
+
 # ---------------------------------------------------------------- firmware data
 # The monitor shows the layouts on its own screen. This writes them as line
 # strips in screen pixels, so the firmware only has to draw lines.
 VIEW_W, VIEW_H = 468, 186
-KIND = {"T": 1, "D": 2, "WL": 3, "WR": 3, "X": 4, "Xc": 4, "L2": 5, "R2": 5, "l2": 5, "r2": 5,
+KIND = {"T": 1, "D": 2, "Q": 2, "WL": 3, "WR": 3, "X": 4, "Xc": 4, "L2": 5, "R2": 5, "l2": 5, "r2": 5,
         "B2L": 6, "B2R": 6, "bl": 6, "br": 6, "L3": 7, "R3": 7, "l3": 7, "r3": 7}
 
 
@@ -551,7 +586,7 @@ script to change it.
 
 Colours in the drawings: red = start piece with driving direction, orange =
 double lane change, yellow = single lane change, violet = junction, blue =
-curve 2, green = banked curve 2, pink = curve 3, grey = a 90 degree bend made of two curve
+curve 2, green = banked curve 2, pink = curve 3, turquoise = cross switch, grey = a 90 degree bend made of two curve
 1/45 pieces or a single curve 1/45, black = standard pieces. White marks show the piece joints.
 
 Every layout has at least a 1/3 straight before and after the start piece.
@@ -584,7 +619,16 @@ no sizes for them. Check these on your parts before building:
   itself, so the real lap is longer by the length of the looping track. The script wants 137 cm of plain straight before a looping,
   with no lane change on it, and a straight after it.
 
-Not used: lane change section 20061609 and single-lane pieces.
+The cross switch (turquoise) links the two tracks of a four-lane layout. A
+double lane change lies across the seam between the tracks and takes the two
+inner lanes. Two 1/3 straights extend it to 684 mm. Two single-lane straights
+(342 mm, from set 20061657) on each side carry the outer lanes. A car on an
+inner lane can then move to the other track, and with the normal lane changes
+it reaches all four lanes. The two tracks no longer need the same lap length.
+Not tried here: whether the lane change and the 1/3 straights plug in firmly
+across the seam between two tracks.
+
+Not used: lane change section 20061609.
 
 Any standard straight plus a 1/3 straight on the same run can be swapped for a
 lane change (456 mm), and the other way round, as long as rule 2 below holds.

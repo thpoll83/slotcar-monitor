@@ -30,14 +30,16 @@ fits it to GO!!! / DIGITAL 143 track:
 [Adapter for Carrera Digital 143, Control Unit conversion](https://www.printables.com/model/79487-adapter-for-carrera-digital-143-control-unit-conve)
 on Printables. The monitor works the same on both track systems.
 
-Fifteen layouts for 143 track, drawn and checked by `tools/track_layouts.py`.
+Eighteen layouts for 143 track, drawn and checked by `tools/track_layouts.py`.
 [Track ideas](docs/tracks.md) has the larger drawings, a parts list for each
 layout and the rules behind them: a straight on both sides of the start piece,
 342 mm of straight between a curve and a lane change, and no straight over
 1.6 m into curve 1. "Twin" layouts use two start pieces side by side, so four
 lanes line up at the start and each pair of lanes is its own track. Layouts 11 to
 13 cross on a bridge, 14 and 15 have loopings. Their sizes are assumptions,
-listed on the track page.
+listed on the track page. Layouts 16 to 18 join the two tracks with a cross
+switch on the start straight, so a car can reach all four lanes and the two
+tracks may differ.
 
 | Layout | Drawing | Footprint | Lap | To buy |
 |---|---|---|---|---|
@@ -56,6 +58,9 @@ listed on the track page.
 | [Big bridge eight](docs/tracks.md) | <img src="docs/tracks/13-big-bridge-eight.svg" width="260" alt="Big bridge eight"> | 455 x 94 cm | 10.13 m | nothing |
 | [Twin looping speedway](docs/tracks.md) | <img src="docs/tracks/14-twin-looping-speedway.svg" width="260" alt="Twin looping speedway"> | 365 x 228 cm | 8.47 m | nothing |
 | [Long looping track](docs/tracks.md) | <img src="docs/tracks/15-long-looping-track.svg" width="260" alt="Long looping track"> | 308 x 239 cm | 19.38 m | nothing |
+| [Linked speedway](docs/tracks.md) | <img src="docs/tracks/16-linked-speedway.svg" width="260" alt="Linked speedway"> | 331 x 205 cm | 7.67 m | nothing |
+| [Linked grand prix and speedway](docs/tracks.md) | <img src="docs/tracks/17-linked-grand-prix-and-speedway.svg" width="260" alt="Linked grand prix and speedway"> | 365 x 205 cm | 7.67 m and 8.21 m | nothing |
+| [Linked eight and hexagon](docs/tracks.md) | <img src="docs/tracks/18-linked-eight-and-hexagon.svg" width="260" alt="Linked eight and hexagon"> | 369 x 140 cm | 5.18 m and 7.31 m | nothing |
 
 ## Status
 
@@ -433,7 +438,7 @@ the start lights. Menu (Menü) returns to Home.
 
 ![Tracks](docs/screens/12_tracks_en.png)
 
-The Tracks list has a "Track ideas" button at the top. It opens the fifteen
+The Tracks list has a "Track ideas" button at the top. It opens the eighteen
 layouts from [docs/tracks.md](docs/tracks.md) on the board itself.
 
 ![Track idea](docs/screens/13_track_idea_en.png)
