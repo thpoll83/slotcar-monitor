@@ -9,6 +9,8 @@ void uiInit();
 void uiShowHome();
 void uiShowDrivers();
 void uiShowTracks();
+void uiShowLayouts();  // track ideas with drawings and parts lists
+void uiSelectLayout(int index, bool parts);  // which idea uiShowLayouts() opens
 void uiShowSetup(bool race);
 void uiShowLive();
 void uiShowResults();

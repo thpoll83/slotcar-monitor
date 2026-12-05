@@ -30,8 +30,19 @@ plugs into its long sides at the middle third, so the way across is 114 mm. Assu
   start piece, 342 mm along the track and about 175 mm deep. The script keeps
   171 mm beside the track clear for it.
 
-Not used, because their sizes are not confirmed: lane change section 20061609,
-loopings, single-lane pieces, supports and bridges. All layouts are flat.
+Bridges and loopings are drawn from assumptions, because Carrera's pages give
+no sizes for them. Check these on your parts before building:
+
+- A bridge is a section of normal track on supports, drawn with an orange
+  edge. The script wants 103 cm of track (three standard straights) between
+  each end of the raised section and the crossing, and plain straights at the
+  crossing itself. It counts one support pair per joint.
+- A looping is the pink ring. Seen from above, the car leaves it one track
+  width (114 mm) beside the point where it entered, at the same place along
+  the straight. The script wants 137 cm of plain straight before a looping,
+  with no lane change on it, and a straight after it.
+
+Not used: lane change section 20061609 and single-lane pieces.
 
 Any standard straight plus a 1/3 straight on the same run can be swapped for a
 lane change (456 mm), and the other way round, as long as rule 2 below holds.
@@ -273,3 +284,107 @@ Footprint 441 x 188 cm. Lap length 10.05 m. Longest straight 1.37 m.
 | DIGITAL 143 lane change left, 456 mm | 2 | 3 |
 | DIGITAL 143 lane change right, 456 mm | 2 | 3 |
 | Junction, 342 mm | 2 | 2 |
+
+## Twin bridge eight
+
+Each track is a lying eight that crosses itself on a bridge, so nothing can collide at the crossing and both lanes are equally long. The track climbs along the lower right straight, crosses diagonally and comes down along the upper left straight. Uses all eight curve 1/45.
+
+![Twin bridge eight](tracks/11-twin-bridge-eight.svg)
+
+Footprint 345 x 91 cm. Lap length 7.31 m. Longest straight 1.37 m.
+
+| Piece | Needed | You have |
+|---|---:|---:|
+| Standard straight, 342 mm | 24 | 40 |
+| 1/3 straight, 114 mm | 10 | 14 |
+| Start piece on the Control Unit, 114 mm | 2 | 2 |
+| Curve 1/90 | 8 | 24 |
+| Curve 1/45 | 8 | 8 |
+| DIGITAL 143 double lane change, 456 mm | 2 | 2 |
+| DIGITAL 143 lane change left, 456 mm | 1 | 3 |
+| DIGITAL 143 lane change right, 456 mm | 1 | 3 |
+| Support pairs | 28 | 30 |
+
+## Twin flyover
+
+Each track is an eight with a right-angle crossing. A 2.9 m straight climbs over the cross way and comes down into a wide curve 2 bend, flat on one track and banked on the other. The fastest of the bridge layouts.
+
+![Twin flyover](tracks/12-twin-flyover.svg)
+
+Footprint 342 x 205 cm. Lap length 7.90 m. Longest straight 2.85 m.
+
+| Piece | Needed | You have |
+|---|---:|---:|
+| Standard straight, 342 mm | 26 | 40 |
+| 1/3 straight, 114 mm | 8 | 14 |
+| Start piece on the Control Unit, 114 mm | 2 | 2 |
+| Curve 1/90 | 8 | 24 |
+| Curve 2/45 | 4 | 4 |
+| Banked curve 2/45 | 4 | 4 |
+| DIGITAL 143 double lane change, 456 mm | 2 | 2 |
+| DIGITAL 143 lane change left, 456 mm | 1 | 3 |
+| DIGITAL 143 lane change right, 456 mm | 1 | 3 |
+| Support pairs | 20 | 30 |
+
+## Big bridge eight
+
+One track for all cars. The big figure eight with a bridge in place of the junction. The track climbs along the bottom of the five-sided loop, crosses diagonally and comes down before the double lane change that leads into the banked bend.
+
+![Big bridge eight](tracks/13-big-bridge-eight.svg)
+
+Footprint 455 x 94 cm. Lap length 10.13 m. Longest straight 1.71 m.
+
+| Piece | Needed | You have |
+|---|---:|---:|
+| Standard straight, 342 mm | 16 | 40 |
+| 1/3 straight, 114 mm | 9 | 14 |
+| Start piece on the Control Unit, 114 mm | 1 | 2 |
+| Curve 1/45 | 6 | 8 |
+| Curve 2/45 | 2 | 4 |
+| Banked curve 2/45 | 4 | 4 |
+| DIGITAL 143 double lane change, 456 mm | 2 | 2 |
+| DIGITAL 143 lane change left, 456 mm | 1 | 3 |
+| Support pairs | 14 | 30 |
+
+## Twin looping speedway
+
+The speedway with a looping on each start straight. The cars get 1.9 m of plain straight to build up speed, go through the looping and then brake for the wide curve 2 bend. The two loopings stand side by side.
+
+![Twin looping speedway](tracks/14-twin-looping-speedway.svg)
+
+Footprint 365 x 228 cm. Lap length 8.47 m. Longest straight 3.08 m.
+
+| Piece | Needed | You have |
+|---|---:|---:|
+| Standard straight, 342 mm | 28 | 40 |
+| 1/3 straight, 114 mm | 4 | 14 |
+| Start piece on the Control Unit, 114 mm | 2 | 2 |
+| Curve 1/90 | 8 | 24 |
+| Curve 2/45 | 4 | 4 |
+| Banked curve 2/45 | 4 | 4 |
+| DIGITAL 143 double lane change, 456 mm | 2 | 2 |
+| DIGITAL 143 lane change left, 456 mm | 2 | 3 |
+| DIGITAL 143 lane change right, 456 mm | 2 | 3 |
+| Looping | 2 | 6 |
+
+## Long looping track
+
+One track for all cars, with a looping on each of the two long straights. Both loopings come after 1.4 m or more of plain straight and well before the wide bend. Between them lies the band of S-bends and hairpins from the long two-lane track.
+
+![Long looping track](tracks/15-long-looping-track.svg)
+
+Footprint 308 x 239 cm. Lap length 19.38 m. Longest straight 2.39 m.
+
+| Piece | Needed | You have |
+|---|---:|---:|
+| Standard straight, 342 mm | 32 | 40 |
+| 1/3 straight, 114 mm | 9 | 14 |
+| Start piece on the Control Unit, 114 mm | 1 | 2 |
+| Curve 1/90 | 8 | 24 |
+| Curve 1/45 | 8 | 8 |
+| Curve 2/45 | 4 | 4 |
+| Banked curve 2/45 | 4 | 4 |
+| DIGITAL 143 double lane change, 456 mm | 1 | 2 |
+| DIGITAL 143 lane change left, 456 mm | 2 | 3 |
+| DIGITAL 143 lane change right, 456 mm | 2 | 3 |
+| Looping | 2 | 6 |
