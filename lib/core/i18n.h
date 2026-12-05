@@ -58,8 +58,6 @@
   X(SHOW_FUEL, "Tank / Boxenstopps", "Fuel / pit stops", "연료 / 피트 스톱")                                      \
   X(WIFI, "WLAN", "Wi-Fi", "Wi-Fi")                                                                         \
   X(WIFI_PASSWORD, "WLAN-Passwort", "Wi-Fi password", "Wi-Fi 비밀번호")                                         \
-  X(WIFI_SEARCH, "Netze suchen", "Scan networks", "네트워크 검색")                                                \
-  X(WIFI_MANUAL, "Name eingeben", "Enter name", "이름 입력")                                                    \
   X(WIFI_NONE, "Kein Netz gefunden.", "No network found.", "네트워크를 찾을 수 없습니다.")                              \
   X(WIFI_NOT_SET, "nicht eingerichtet", "not set up", "설정 안 됨")                                             \
   X(NETWORK, "Netzwerk", "Network", "네트워크")                                                                 \
@@ -69,6 +67,23 @@
   X(LAYOUTS, "Bahnideen", "Track ideas", "트랙 아이디어") \
   X(LAYOUT_LAP, "Runde", "Lap", "랩") \
   X(LAYOUT_BUY, "Teile fehlen", "needs parts", "부품 필요") \
+  X(SYSTEM, "System", "System", "시스템") \
+  X(ABOUT, "Info", "About", "정보") \
+  X(DISPLAY_TEST, "Displaytest", "Display test", "화면 테스트") \
+  X(TEST_TAP, "Tippen für die nächste Farbe", "Tap for the next colour", "누르면 다음 색") \
+  X(TEST_TOUCH, "Alle fünf Punkte berühren", "Touch all five dots", "점 다섯 개를 모두 누르세요") \
+  X(TEST_DONE, "Touch in Ordnung", "Touch works", "터치 정상") \
+  X(MEMORY, "Freier Speicher", "Free memory", "여유 메모리") \
+  X(UPTIME, "Laufzeit", "Uptime", "가동 시간") \
+  X(ADDRESS, "Adresse", "Address", "주소") \
+  X(SAVED, "Gespeichert", "Saved", "저장됨") \
+  X(DELETED, "Gelöscht", "Deleted", "삭제됨") \
+  X(WIFI_CONNECTED, "WLAN verbunden", "Wi-Fi connected", "Wi-Fi 연결됨") \
+  X(WIFI_FAILED, "WLAN-Verbindung fehlgeschlagen", "Wi-Fi connection failed", "Wi-Fi 연결 실패") \
+  X(WIFI_CONNECTING, "Verbinde ...", "Connecting ...", "연결 중 ...") \
+  X(WIFI_SCANNING, "Suche Netze ...", "Scanning ...", "검색 중 ...") \
+  X(WIFI_OTHER, "Anderes Netz ...", "Other network ...", "다른 네트워크 ...") \
+  X(WIFI_FORGET_CONFIRM, "Dieses Netz vergessen?", "Forget this network?", "이 네트워크를 지울까요?") \
   X(OK, "OK", "OK", "확인")
 
 enum StrId : uint8_t {

@@ -7,6 +7,29 @@
 #include "model.h"
 #include "race_engine.h"
 
+// One network found by a Wi-Fi scan.
+struct WifiNet {
+  char ssid[33];
+  int8_t rssi;   // dBm
+  bool secure;   // needs a password
+};
+
+enum class WifiState : uint8_t {
+  AccessPoint,  // no home network set up, the board runs its own
+  Connecting,
+  Connected,
+  Failed,       // the home network did not accept the board or is out of reach
+};
+
+// Numbers for the About page.
+struct DeviceInfo {
+  uint32_t heapKb;    // free internal RAM
+  uint32_t psramKb;   // free PSRAM
+  uint32_t uptimeS;
+  int8_t rssi;        // dBm of the home network, 0 if not connected
+  char mac[18];
+};
+
 // Hardware services. Implemented by the firmware and by the simulator.
 struct Platform {
   virtual ~Platform() {}
@@ -16,8 +39,13 @@ struct Platform {
   virtual void wifiApply(const Config& cfg) = 0;
   // One line for the screen, e.g. "192.168.1.23" or "AP SlotcarMonitor 192.168.4.1".
   virtual void netInfo(char* out, size_t n) = 0;
-  // Blocking scan. Returns the number of names written.
-  virtual int wifiScan(char names[][33], int max) = 0;
+  virtual WifiState wifiState() = 0;
+  // Starts a scan in the background.
+  virtual void wifiScanStart() = 0;
+  // Returns -1 while the scan runs, then the number of networks written,
+  // strongest first.
+  virtual int wifiScanResult(WifiNet* out, int max) = 0;
+  virtual void deviceInfo(DeviceInfo& info) = 0;
   virtual const char* firmwareVersion() = 0;
 };
 

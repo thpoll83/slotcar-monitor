@@ -25,11 +25,18 @@ struct SimPlatform : Platform {
   void setBrightness(uint8_t) override {}
   void wifiApply(const Config&) override {}
   void netInfo(char* out, size_t n) override { snprintf(out, n, "http://192.168.1.42"); }
-  int wifiScan(char names[][33], int max) override {
-    const char* found[] = {"FRITZ!Box 7590", "Gastnetz", "Nachbar-WLAN"};
+  WifiState wifiState() override { return WifiState::Connected; }
+  void wifiScanStart() override {}
+  int wifiScanResult(WifiNet* out, int max) override {
+    const WifiNet found[] = {{"FRITZ!Box 7590", -48, true}, {"Gastnetz", -63, false},
+                             {"Nachbar-WLAN", -71, true}, {"Werkstatt", -84, true}};
     int n = 0;
-    for (; n < 3 && n < max; n++) snprintf(names[n], 33, "%s", found[n]);
+    for (; n < 4 && n < max; n++) out[n] = found[n];
     return n;
+  }
+  void deviceInfo(DeviceInfo& info) override {
+    info.heapKb = 182; info.psramKb = 7640; info.uptimeS = 5025; info.rssi = -48;
+    snprintf(info.mac, sizeof info.mac, "AA:BB:CC:12:34:56");
   }
   const char* firmwareVersion() override { return "sim"; }
 };
@@ -133,8 +140,17 @@ int main(int argc, char** argv) {
   uiShowDrivers();     shot(name("03_drivers"));
   uiShowDrivers(); run(50);
   uiShowNameEditor();  shot(name("04_name_editor"));
-  uiShowSettings();    shot(name("09_settings"));
-  uiShowWifi();        shot(name("10_wifi"));
+  uiSelectSettingsTab(0); uiShowSettings(); shot(name("09_settings"));
+  uiSelectSettingsTab(1); uiShowSettings(); shot(name("17_settings_system"));
+  uiSelectSettingsTab(2); uiShowSettings(); shot(name("18_settings_language"));
+  uiSelectSettingsTab(3); uiShowSettings(); shot(name("19_settings_about"));
+  uiSelectSettingsTab(0);
+  uiShowWifi(); run(400); shot(name("10_wifi"));
+  uiShowDisplayTest(0); shot(name("20_display_test_colour"));
+  uiShowDisplayTest(5); shot(name("21_display_test_touch"));
+  // A note fades after two seconds, so take the picture right away.
+  uiShowDrivers(); run(300); uiShowNote(); shot(name("22_note"));
+  run(3000);
 
   // Race: 4 drivers, 10 laps.
   c.raceMode = MODE_LAPS; c.raceLaps = 10;
@@ -166,7 +182,6 @@ int main(int argc, char** argv) {
   }
   shot(name("07_results"));
   uiShowRecords();     shot(name("08_records"));
-  uiShowTracks();      shot(name("12_tracks"));
   uiSelectLayout(1, false);  uiShowLayouts(); shot(name("13_track_idea"));
   uiSelectLayout(10, false); uiShowLayouts(); shot(name("14_track_idea_bridge"));
   uiSelectLayout(14, false); uiShowLayouts(); shot(name("15_track_idea_looping"));

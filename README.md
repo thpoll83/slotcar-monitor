@@ -242,14 +242,16 @@ next to them.
 
 ### 5. First start
 
-After the upload the screen shows the home screen with six tiles within a
+After the upload the screen shows the home screen with eight icons within a
 few seconds, in German. Check these points:
 
 - The picture fills the screen in landscape. If it is upside down, set
   `BOARD_ROTATION` to `3` in `include/board_config.h` and run the installer
   again.
-- A tap on a tile opens that screen. If taps land a few millimetres off, adjust
+- A tap on an icon opens that screen. If taps land a few millimetres off, adjust
   the `TOUCH_*_MIN/MAX` values in the same file.
+- Einstellungen → System → Displaytest checks the colours and the touch panel,
+  see [Display test](#display-test).
 - The status line says "CU nicht verbunden". That is correct until step 7.
 
 The screen stays black: press RESET once. If it stays black, the board may be
@@ -261,8 +263,9 @@ Without Wi-Fi settings the board opens its own network `SlotcarMonitor` with no
 password. Join it with a phone and open `http://192.168.4.1` to see the live
 view.
 
-To put the board into the home network: Einstellungen → WLAN → Netze suchen,
-pick the network, type the password. The home screen then shows the address.
+To put the board into the home network: tap WLAN on the home screen, pick the
+network from the list, type the password. The home screen then shows the
+address.
 `http://slotcar.local` works on most devices too. If the home network is out of
 reach for 20 seconds, the board opens `SlotcarMonitor` again.
 
@@ -274,7 +277,7 @@ bank. The status line changes to "CU verbunden" within a second. If it does not,
 
 ### 8. Language and first race
 
-Einstellungen → Sprache switches between Deutsch, English and 한국어. Then
+Einstellungen → Sprache (the third tab) switches between Deutsch, English and 한국어. Then
 see [Screens and flow](#screens-and-flow).
 
 ### Later updates
@@ -332,11 +335,13 @@ flowchart TD
     Home --> Records[Records]
     Home --> Drivers[Drivers]
     Home --> Tracks[Tracks]
+    Home --> Ideas[Track ideas]
+    Home --> Wifi[Wi-Fi]
     Home --> Settings[Settings]
     Drivers --> Editor[Name editor]
     Tracks --> Editor
-    Tracks --> Ideas[Track ideas]
-    Settings --> Wifi[Wi-Fi]
+    Settings --> Wifi
+    Settings --> Test[Display test]
     Wifi --> Editor
     Setup -->|START| Lights[Start lights]
     PSetup -->|START| Live
@@ -347,17 +352,27 @@ flowchart TD
     Results -->|Menu| Home
 ```
 
-Every screen below Home has a back arrow at the top left. It returns to the
-screen one level up. The settings save when you leave them.
+Every screen below Home has the same header: a back arrow at the top left and
+the title in the centre. The arrow returns to the screen one level up. The
+settings save when you leave them.
+
+Short notes such as "Saved" (Gespeichert) or "Wi-Fi connected" (WLAN
+verbunden) appear at the bottom of the screen and fade after two seconds. They
+need no tap.
+
+![Note](docs/screens/22_note_en.png)
 
 ### Home
 
 ![Home](docs/screens/01_home_en.png)
 
-Six tiles: Race (Rennen), Practice (Training), Records (Rekorde), Drivers
-(Fahrer), Tracks (Strecken), Settings (Einstellungen). The top right shows
-whether the Control Unit answers, and below it the address of the live view
-in the browser.
+Eight icons: Race (Rennen), Practice (Training), Records (Rekorde), Track
+ideas (Bahnideen), Drivers (Fahrer), Tracks (Strecken), Wi-Fi (WLAN), Settings
+(Einstellungen). The status bar at the top shows whether the Control Unit
+answers. The Wi-Fi symbol next to it is green when the board is in the home
+network, yellow while it connects, red when the connection failed and grey
+when the board runs its own network. The line at the bottom is the address of
+the live view in the browser.
 
 ### Drivers and tracks
 
@@ -372,7 +387,8 @@ tracks.
 
 `+` and the pencil open the name editor. Type up to 14 characters. The tick on
 the keyboard saves and returns to the list. The back arrow returns without
-saving. The same editor asks for the Wi-Fi name and password.
+saving. The same editor asks for the Wi-Fi password and the name of a hidden
+network.
 
 ### Race setup
 
@@ -436,10 +452,8 @@ the start lights. Menu (Menü) returns to Home.
 
 ### Track ideas
 
-![Tracks](docs/screens/12_tracks_en.png)
-
-The Tracks list has a "Track ideas" button at the top. It opens the eighteen
-layouts from [docs/tracks.md](docs/tracks.md) on the board itself.
+The Track ideas icon on the home screen opens the eighteen layouts from
+[docs/tracks.md](docs/tracks.md) on the board itself.
 
 ![Track idea](docs/screens/13_track_idea_en.png)
 
@@ -473,16 +487,55 @@ clears that record after a confirmation.
 
 ### Settings
 
-![Settings](docs/screens/09_settings_en.png)
+Four tabs below the header.
 
-Language, screen brightness, shortest lap, fuel display, Wi-Fi. The last rows
-show the network address and the firmware versions of the board and the CU.
+![Settings, Race](docs/screens/09_settings_en.png)
+
+Race (Rennen): the shortest lap that counts, and the fuel display.
+
+![Settings, System](docs/screens/17_settings_system_en.png)
+
+System: screen brightness, the Wi-Fi screen and the display test.
+
+![Settings, Language](docs/screens/18_settings_language_en.png)
+
+Language (Sprache): German, English or Korean.
+
+![Settings, About](docs/screens/19_settings_about_en.png)
+
+About (Info): firmware version of the board and of the Control Unit, the
+address of the live view, the Wi-Fi name with its signal strength, free
+memory, uptime and the MAC address.
+
+### Wi-Fi
 
 ![Wi-Fi](docs/screens/10_wifi_en.png)
 
-The Wi-Fi row opens the network screen. "Scan networks" (Netze suchen) lists
-the networks in range. A tap on one asks for the password. "Enter name" (Name
-eingeben) is for hidden networks.
+Open it from the home screen or from Settings, System. The card at the top
+shows the network the board uses and its state. The bin on the card forgets
+that network, and the board goes back to its own network `SlotcarMonitor`.
+
+The list below shows the networks in range, strongest first, with a padlock
+for networks that need a password. The board scans when the screen opens. The
+button at the top right scans again. A tap on a network asks for the password
+and connects. A network without a padlock connects at once. "Other network
+..." (Anderes Netz ...) is for hidden networks. A note reports "Wi-Fi
+connected" or, after 15 seconds without success, "Wi-Fi connection failed".
+
+### Display test
+
+![Colour test](docs/screens/20_display_test_colour_en.png)
+
+Settings, System, Display test. Five taps show red, green, blue, white and
+black over the whole panel. Wrong colours mean a wrong colour order in the
+display driver. Dead pixels show as dots.
+
+![Touch test](docs/screens/21_display_test_touch_en.png)
+
+The sixth step checks the touch panel. Touch the four corner dots and the
+centre dot. Each turns green when the reported position reaches it, and the
+screen shows the coordinates. A dot that turns green in the wrong corner means
+a wrong rotation or a mirrored axis in `src/board.cpp`.
 
 ### Live view in the browser
 

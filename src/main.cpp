@@ -19,7 +19,10 @@ struct DevicePlatform : Platform {
   void setBrightness(uint8_t percent) override { boardSetBrightness(percent); }
   void wifiApply(const Config& cfg) override { netApply(cfg); }
   void netInfo(char* out, size_t n) override { ::netInfo(out, n); }
-  int wifiScan(char names[][33], int max) override { return netScan(names, max); }
+  WifiState wifiState() override { return netState(); }
+  void wifiScanStart() override { netScanStart(); }
+  int wifiScanResult(WifiNet* out, int max) override { return netScanResult(out, max); }
+  void deviceInfo(DeviceInfo& info) override { netDeviceInfo(info); }
   const char* firmwareVersion() override { return FW_VERSION; }
 } platform;
 

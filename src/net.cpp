@@ -20,6 +20,9 @@ bool apActive = false;
 bool staWanted = false;
 uint32_t staSinceMs = 0;
 const uint32_t STA_GRACE_MS = 20000;
+// A new connection counts as failed after this time without success.
+uint32_t staApplyMs = 0;
+const uint32_t STA_CONNECT_MS = 15000;
 
 void startAp() {
   if (apActive) return;
@@ -165,6 +168,7 @@ void netApply(const Config& cfg) {
     WiFi.disconnect();
     WiFi.begin(cfg.wifiSsid, cfg.wifiPass);
     staSinceMs = millis();
+    staApplyMs = staSinceMs;
   } else {
     WiFi.disconnect();
     startAp();
@@ -201,18 +205,44 @@ void netInfo(char* out, size_t n) {
   }
 }
 
-int netScan(char names[][33], int max) {
+WifiState netState() {
+  if (!staWanted) return WifiState::AccessPoint;
+  if (WiFi.status() == WL_CONNECTED) return WifiState::Connected;
+  return millis() - staApplyMs < STA_CONNECT_MS ? WifiState::Connecting : WifiState::Failed;
+}
+
+void netScanStart() {
   if (WiFi.getMode() == WIFI_AP) WiFi.mode(WIFI_AP_STA);
-  int found = WiFi.scanNetworks();
+  WiFi.scanDelete();
+  WiFi.scanNetworks(true);  // in the background, so the screen stays usable
+}
+
+int netScanResult(WifiNet* out, int max) {
+  int found = WiFi.scanComplete();
+  if (found == WIFI_SCAN_RUNNING) return -1;
   int n = 0;
+  // The driver sorts by signal strength, strongest first.
   for (int i = 0; i < found && n < max; i++) {
     String ssid = WiFi.SSID(i);
     if (ssid.isEmpty()) continue;
     bool dup = false;
-    for (int k = 0; k < n; k++) dup |= ssid == names[k];
+    for (int k = 0; k < n; k++) dup |= ssid == out[k].ssid;
     if (dup) continue;
-    snprintf(names[n++], 33, "%s", ssid.c_str());
+    snprintf(out[n].ssid, sizeof out[n].ssid, "%s", ssid.c_str());
+    int rssi = WiFi.RSSI(i);
+    out[n].rssi = int8_t(rssi < -127 ? -127 : rssi > 0 ? 0 : rssi);
+    out[n].secure = WiFi.encryptionType(i) != WIFI_AUTH_OPEN;
+    n++;
   }
   WiFi.scanDelete();
   return n;
+}
+
+void netDeviceInfo(DeviceInfo& info) {
+  info.heapKb = ESP.getFreeHeap() / 1024;
+  info.psramKb = ESP.getFreePsram() / 1024;
+  info.uptimeS = millis() / 1000;
+  int rssi = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0;
+  info.rssi = int8_t(rssi < -127 ? -127 : rssi > 0 ? 0 : rssi);
+  snprintf(info.mac, sizeof info.mac, "%s", WiFi.macAddress().c_str());
 }
