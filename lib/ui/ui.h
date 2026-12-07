@@ -10,7 +10,8 @@ void uiShowHome();
 void uiShowDrivers();
 void uiShowTracks();
 void uiShowLayouts();  // track ideas with drawings and parts lists
-void uiSelectLayout(int index, bool parts);  // which idea uiShowLayouts() opens
+// Which idea uiShowLayouts() opens. solid: 3D view, turned by angle degrees.
+void uiSelectLayout(int index, bool parts, bool solid = false, int angle = 20);
 void uiShowSetup(bool race);
 void uiShowLive();
 void uiShowResults();

@@ -470,6 +470,12 @@ change, yellow = single lane change, blue = curve 2, green = banked curve 2.
 A raised section on supports has an orange edge and is drawn over the track
 below it. A pink ring marks a looping.
 
+![3D view](docs/screens/23_track_idea_3d_en.png)
+
+The 3D button under the drawing shows the layout from above at an angle.
+Bridges rise on supports with a ramp at both ends, and a looping stands
+upright. The button next to it turns the view by 30 degrees.
+
 ![Parts](docs/screens/16_track_idea_parts_en.png)
 
 The list button swaps the drawing for the parts list. Layout names and parts

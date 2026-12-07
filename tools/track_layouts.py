@@ -501,7 +501,7 @@ KIND = {"T": 1, "D": 2, "Q": 8, "WL": 3, "WR": 3, "X": 4, "Xc": 4, "L2": 5, "R2"
 
 
 def screen_data(tracks, rep):
-    """Returns (line width, [(kind, [(x, y)])], [(x, y, r)] for loopings) in 1/8 pixel of the drawing area."""
+    """Returns (line width, [(kind, [(x, y)])], [(x, y, r)] for loopings) in 1/8 pixel of the drawing area. Every point carries its height, 0 to 255."""
     x0, y0, x1, y1 = rep["box"]
     scale = min(VIEW_W / (x1 - x0 + 1.2), VIEW_H / (y1 - y0 + 1.2))
     ox = (VIEW_W - (x1 - x0) * scale) / 2
@@ -511,20 +511,40 @@ def screen_data(tracks, rep):
         sg = -1 if mirror else 1
         P = lambda x, y: (round(8 * (ox + (x - x0) * scale)), round(8 * (oy + (y1 - sg * y) * scale)))
         segs, _, _ = walk(codes, start, heading)
-        last = None
+        # Height of an elevated section: 0 at both ends, full (255) after a ramp of 4.5 units, about 51 cm.
+        seg_len = lambda kind, d: 0 if kind == "o" else math.hypot(d[2] - d[0], d[3] - d[1]) if kind == "s" else d[6] * d[8]
+        spans, pos = [], 0.0
         for c, kind, d in segs:
+            n = seg_len(kind, d)
+            if isinstance(c, Up):
+                if spans and abs(spans[-1][1] - pos) < 1e-9:
+                    spans[-1][1] = pos + n
+                else:
+                    spans.append([pos, pos + n])
+            pos += n
+        def height(at):
+            for a, b in spans:
+                if a - 1e-9 <= at <= b + 1e-9:
+                    t = max(0.0, min(1.0, min(at - a, b - at) / min(4.5, (b - a) / 2)))
+                    return round(255 * t * t * (3 - 2 * t))
+            return 0
+        last, pos = None, 0.0
+        for c, kind, d in segs:
+            seg_start = pos
+            pos += seg_len(kind, d)
             if kind == "o":
                 loops.append(P((d[0] + d[2]) / 2, (d[1] + d[3]) / 2) + (round(8 * 1.25 * scale),))
                 last = None
                 continue
             k = KIND.get(c, 0) | (0x80 if isinstance(c, Up) else 0)
             if kind == "s":
-                pts = [P(d[0], d[1]), P(d[2], d[3])]
+                n = max(1, round((pos - seg_start) / 1.5)) if isinstance(c, Up) else 1
+                pts = [P(d[0] + (d[2] - d[0]) * i / n, d[1] + (d[3] - d[1]) * i / n) + (height(seg_start + (pos - seg_start) * i / n),) for i in range(n + 1)]
             else:
                 xa, ya, xb, yb, cx, cy, r, left, ang = d
                 a0 = math.atan2(ya - cy, xa - cx)
                 n = max(2, round(math.degrees(ang) / 5))
-                pts = [P(cx + r * math.cos(a0 + (ang if left else -ang) * i / n), cy + r * math.sin(a0 + (ang if left else -ang) * i / n)) for i in range(n + 1)]
+                pts = [P(cx + r * math.cos(a0 + (ang if left else -ang) * i / n), cy + r * math.sin(a0 + (ang if left else -ang) * i / n)) + (height(seg_start + (pos - seg_start) * i / n),) for i in range(n + 1)]
             if last is not None and lines[last][0] == k and lines[last][1][-1] == pts[0]:
                 lines[last][1].extend(pts[1:])
             else:
@@ -604,7 +624,8 @@ def write_firmware_header(path, items):
            "// kind: 0 road, 1 start, 2 double lane change, 3 single lane change, 4 junction, 5 curve 2,",
            "// 6 banked curve 2, 7 curve 3, 8 cross switch. Bit 7 set: the piece lies on a bridge.",
            "// Points, loops and lineWidth are in 1/8 pixel. The screen draws them anti-aliased.",
-           "struct LayoutPoint { int16_t x, y; };",
+           "// z: height above the floor, 255 = top of a bridge. The 3D view uses it.",
+           "struct LayoutPoint { int16_t x, y; uint8_t z; };",
            "struct LayoutLine { uint16_t first; uint16_t count; uint8_t kind; };",
            "struct LayoutLoop { int16_t x, y, r; };",
            "// name and parts: German, English, Korean, the order of Lang in lib/core/model.h.",
@@ -612,7 +633,7 @@ def write_firmware_header(path, items):
            "  uint16_t lineWidth;", "  uint16_t firstLine, lineCount, firstLoop, loopCount;", "  const char* parts[3];", "};", "",
            "static const LayoutPoint kLayoutPoints[] = {"]
     for i in range(0, len(pts), 10):
-        out.append("  " + " ".join(f"{{{x},{y}}}," for x, y in pts[i:i + 10]))
+        out.append("  " + " ".join(f"{{{x},{y},{z}}}," for x, y, z in pts[i:i + 10]))
     out += ["};", "", "static const LayoutLine kLayoutLines[] = {"]
     for i in range(0, len(lines), 6):
         out.append("  " + ", ".join(lines[i:i + 6]) + ",")

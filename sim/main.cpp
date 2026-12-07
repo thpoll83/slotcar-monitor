@@ -186,6 +186,9 @@ int main(int argc, char** argv) {
   uiSelectLayout(10, false); uiShowLayouts(); shot(name("14_track_idea_bridge"));
   uiSelectLayout(14, false); uiShowLayouts(); shot(name("15_track_idea_looping"));
   uiSelectLayout(9, true);   uiShowLayouts(); shot(name("16_track_idea_parts"));
+  uiSelectLayout(10, false, true);      uiShowLayouts(); shot(name("23_track_idea_3d"));
+  uiSelectLayout(14, false, true, 50);  uiShowLayouts(); shot(name("24_track_idea_3d_looping"));
+  uiSelectLayout(1, false, true, 320);  uiShowLayouts(); shot(name("25_track_idea_3d_turned"));
   uiSelectLayout(0, false);
 
   // Practice with fuel display.
