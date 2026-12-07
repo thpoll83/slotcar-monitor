@@ -1036,28 +1036,18 @@ void maskPut(int x, int y, float cover) {
   if (v > m) m = v;
 }
 
-// Marks the pixels of a stroke from a to b. Its ends are round, or cut off
-// straight where cutA or cutB is set, so that a piece stops at its joint.
-void maskSegment(float xa, float ya, float xb, float yb, float half, bool cutA = false, bool cutB = false) {
+// Marks the pixels of a stroke from a to b with rounded ends.
+void maskSegment(float xa, float ya, float xb, float yb, float half) {
   MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
   maskGrow(box, xa, ya, xb, yb, half + 1);
-  float dx = xb - xa, dy = yb - ya, len2 = dx * dx + dy * dy, len = sqrtf(len2);
+  float dx = xb - xa, dy = yb - ya, len2 = dx * dx + dy * dy;
   for (int y = box.y0; y <= box.y1; y++) {
     for (int x = box.x0; x <= box.x1; x++) {
       float px = x + 0.5f - xa, py = y + 0.5f - ya;
-      float raw = len2 > 0 ? (px * dx + py * dy) / len2 : 0;
-      float t = raw < 0 ? 0 : raw > 1 ? 1 : raw;
+      float t = len2 > 0 ? (px * dx + py * dy) / len2 : 0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
       float ex = px - t * dx, ey = py - t * dy;
-      float cover = half + 0.5f - sqrtf(ex * ex + ey * ey);
-      if (cutA && raw < 0.5f) {
-        float inside = 0.5f + raw * len;  // pixels past the cut count less, down to nothing
-        if (inside < cover) cover = inside;
-      }
-      if (cutB && raw > 0.5f) {
-        float inside = 0.5f + (1 - raw) * len;
-        if (inside < cover) cover = inside;
-      }
-      maskPut(x, y, cover);
+      maskPut(x, y, half + 0.5f - sqrtf(ex * ex + ey * ey));
     }
   }
 }
@@ -1111,24 +1101,30 @@ void layoutProject(float x, float y, float z, float& sx, float& sy) {
   sy = v.oy + ((x * v.sa + y * v.ca) * LAYOUT_TILT_Y - z * LAYOUT_TILT_Z) * v.scale;
 }
 
-// Marks the pixels inside a four-sided face. The corners go around the face. Nine probes per pixel.
+// Marks the pixels inside a four-sided face without dents. The corners go around the face.
+// A pixel counts by how far its middle lies inside the nearest edge.
 void maskQuad(const MaskBox& box, float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3) {
   const float qx[4] = {x0, x1, x2, x3}, qy[4] = {y0, y1, y2, y3};
+  float area = 0, nx[4], ny[4];
+  bool edge[4];
+  for (int e = 0; e < 4; e++) {
+    int f = (e + 1) & 3;
+    area += qx[e] * qy[f] - qx[f] * qy[e];
+    float dx = qx[f] - qx[e], dy = qy[f] - qy[e], len = sqrtf(dx * dx + dy * dy);
+    edge[e] = len > 0.001f;
+    nx[e] = edge[e] ? -dy / len : 0;
+    ny[e] = edge[e] ? dx / len : 0;
+  }
+  float turn = area < 0 ? -1.0f : 1.0f;
   for (int y = box.y0; y <= box.y1; y++) {
     for (int x = box.x0; x <= box.x1; x++) {
-      int hits = 0;
-      for (int s = 0; s < 9; s++) {
-        float px = x + (s % 3) / 3.0f + 1 / 6.0f, py = y + (s / 3) / 3.0f + 1 / 6.0f;
-        int pos = 0, neg = 0;
-        for (int e = 0; e < 4; e++) {
-          int f = (e + 1) & 3;
-          float side = (qx[f] - qx[e]) * (py - qy[e]) - (qy[f] - qy[e]) * (px - qx[e]);
-          if (side > 0) pos++;
-          else if (side < 0) neg++;
-        }
-        if (!pos || !neg) hits++;
+      float inside = 1;
+      for (int e = 0; e < 4 && inside > 0; e++) {
+        if (!edge[e]) continue;
+        float d = turn * ((x + 0.5f - qx[e]) * nx[e] + (y + 0.5f - qy[e]) * ny[e]) + 0.5f;
+        if (d < inside) inside = d;
       }
-      maskPut(x, y, hits / 9.0f);
+      maskPut(x, y, inside);
     }
   }
 }
@@ -1213,20 +1209,64 @@ void layoutWrite(const char* word, const LayoutPoint* u, float z, uint32_t color
 
 enum LayoutStroke { STROKE_TOP, STROKE_SIDE, STROKE_SHADOW };
 
-// side: the same line a few pixels lower, which reads as the edge of the piece.
-// shadow: the line on the floor.
+// side: the same band a few pixels lower, which reads as the edge of the piece.
+// shadow: the band on the floor.
+// The track is a flat band: at every point it reaches half its width to both sides, across the
+// direction of travel. So it ends straight at the joint of its last piece, in the flat view and
+// seen at an angle, and it gets narrower where the view shortens it.
 void layoutLine(const LayoutLine& ln, float width, uint32_t color, LayoutStroke how = STROKE_TOP) {
+  if (ln.count < 2) return;
+  MaskBox all = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
+  const LayoutPoint* pt = &kLayoutPoints[ln.first];
+  float half = width / 2 / layoutView.scale, drop = how == STROKE_SIDE ? width * 0.3f : 0;
+  float lx0 = 0, ly0 = 0, rx0 = 0, ry0 = 0;
+  for (int i = 0; i < ln.count; i++) {
+    const LayoutPoint& a = pt[i > 0 ? i - 1 : 0];
+    const LayoutPoint& b = pt[i + 1 < ln.count ? i + 1 : i];
+    float dx = b.x - a.x, dy = b.y - a.y, len = sqrtf(dx * dx + dy * dy);
+    if (len < 0.01f) continue;
+    float ox = -dy / len * half, oy = dx / len * half;
+    float z = how == STROKE_SHADOW ? 0 : pt[i].z / 8.0f, lx, ly, rx, ry;
+    layoutProject(pt[i].x / 8.0f + ox, pt[i].y / 8.0f + oy, z, lx, ly);
+    layoutProject(pt[i].x / 8.0f - ox, pt[i].y / 8.0f - oy, z, rx, ry);
+    ly += drop;
+    ry += drop;
+    if (i) {
+      // Every face but the last reaches a little into the next one, so no seam shows.
+      float ex = 0, ey = 0;
+      if (i + 1 < ln.count) {
+        float fx = (lx + rx - lx0 - rx0) / 2, fy = (ly + ry - ly0 - ry0) / 2, flen = sqrtf(fx * fx + fy * fy);
+        if (flen > 0.01f) {
+          ex = fx / flen * 0.8f;
+          ey = fy / flen * 0.8f;
+        }
+      }
+      MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
+      maskGrow(box, lx0, ly0, rx + ex, ry + ey, 1);
+      maskGrow(box, rx0, ry0, lx + ex, ly + ey, 1);
+      maskQuad(box, lx0, ly0, rx0, ry0, rx + ex, ry + ey, lx + ex, ly + ey);
+      maskGrow(all, lx0, ly0, rx + ex, ry + ey, 1);
+      maskGrow(all, rx0, ry0, lx + ex, ly + ey, 1);
+    }
+    lx0 = lx;
+    ly0 = ly;
+    rx0 = rx;
+    ry0 = ry;
+  }
+  maskPaint(all, color);
+}
+
+// A thin round line along the middle of the track, between the two lanes.
+void layoutLane(const LayoutLine& ln, uint32_t color) {
   MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
   const LayoutPoint* pt = &kLayoutPoints[ln.first];
-  float drop = how == STROKE_SIDE ? width * 0.3f : 0;
   float xa = 0, ya = 0;
   for (int i = 0; i < ln.count; i++) {
     float xb, yb;
-    layoutProject(pt[i].x / 8.0f, pt[i].y / 8.0f, how == STROKE_SHADOW ? 0 : pt[i].z / 8.0f, xb, yb);
-    yb += drop;
+    layoutProject(pt[i].x / 8.0f, pt[i].y / 8.0f, pt[i].z / 8.0f, xb, yb);
     if (i) {
-      maskSegment(xa, ya, xb, yb, width / 2, i == 1, i == ln.count - 1);
-      maskGrow(box, xa, ya, xb, yb, width / 2 + 1);
+      maskSegment(xa, ya, xb, yb, 0.5f);
+      maskGrow(box, xa, ya, xb, yb, 2);
     }
     xa = xb;
     ya = yb;
@@ -1299,7 +1339,10 @@ bool layoutRender(const LayoutInfo& li, bool solid, int angle) {
   // A fine line between the two lanes and a black stroke at every joint between pieces.
   const uint32_t laneColor = 0x39424d, jointColor = 0x05070a;
   auto marks = [&](bool up) {
-    each(up, 1.0f, int(laneColor), STROKE_TOP);
+    for (int i = 0; i < li.lineCount; i++) {
+      const LayoutLine& ln = kLayoutLines[li.firstLine + i];
+      if (!(ln.kind & 0x40) && bool(ln.kind & 0x80) == up) layoutLane(ln, laneColor);
+    }
     MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
     int first = li.firstJoint + (up ? li.floorJoints : 0), n = up ? li.bridgeJoints : li.floorJoints;
     for (int i = first; i < first + n; i++) {

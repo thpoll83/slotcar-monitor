@@ -13,8 +13,11 @@ double lane change, yellow = single lane change, violet = junction, blue =
 curve 2, green = banked curve 2, pink = curve 3, turquoise = cross switch, grey = a 90 degree bend made of two curve
 1/45 pieces or a single curve 1/45, black = standard pieces. White marks show the piece joints.
 
-Every layout has at least a 1/3 straight before and after the start piece.
-A curve does not fit there, because the Control Unit housing is in the way.
+Before the start piece lies a 1/3 straight and at least one more straight.
+The housing of the Control Unit is longer than the start piece, and this
+keeps it 114 mm or more away from the bend before the start. A straight or
+a lane change follows the start piece. The script stops if any track comes
+closer than about 3 cm to the housing.
 
 The four-lane layouts use two start pieces side by side on the one Control
 Unit, which feeds both. Each pair of lanes is its own track. Cars cannot move

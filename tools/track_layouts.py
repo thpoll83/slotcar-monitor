@@ -147,6 +147,25 @@ def samples(segs):
 # The Control Unit housing lies beside the start piece: 342 mm along the track,
 # about 175 mm deep (measured off a photo). Keep 1.5 u clear beside the track.
 HOUSING_LEN, HOUSING_DEPTH = 3.0, 1.5
+HOUSING_CLEAR = 0.25   # free space around the housing, about 3 cm, because its size is an estimate
+
+
+def clear_start(codes):
+    """Moves the first straight after the start piece in front of it: a standard straight, or a
+    1/3 straight where a lane change follows. Straights on one line can swap places, so the track
+    stays the same, but the housing of the Control Unit then lies 342 mm (or 114 mm) away from
+    the bend before the start instead of touching it."""
+    codes = list(codes)
+    first = codes.index("T") + 1
+    run = []
+    for i in range(first, len(codes)):
+        if codes[i] not in ("S", "s"):
+            break
+        run.append(i)
+    pick = next((i for i in run if codes[i] == "S"), run[0] if run else None)
+    if pick is None:
+        return codes
+    return [codes[pick]] + codes[:pick] + codes[pick + 1:]
 
 
 def housing_rect(tracks, housing):
@@ -263,8 +282,8 @@ def check(name, tracks, area_mm, housing):
                         sys.exit(f"{name}: tracks {a} and {b} overlap near ({x:.1f}, {y:.1f})")
     # nothing may lie on the Control Unit housing
     hp = housing_rect(tracks, housing)
-    # Every point of a centre line must stay half a track width (0.49 u) off the housing's rectangle.
-    # The start straight runs along one edge at 0.5 u, so it passes.
+    # Every point of a centre line must stay half a track width (0.49 u) plus HOUSING_CLEAR off the
+    # housing's rectangle. Only the start straight itself, which runs along one edge, may touch it.
     (ax, ay), (bx, by), (cx_, cy_) = hp[0], hp[1], hp[2]
     e1, e2 = math.hypot(bx - ax, by - ay), math.hypot(cx_ - bx, cy_ - by)
     for t in all_pts:
@@ -272,7 +291,7 @@ def check(name, tracks, area_mm, housing):
             u = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / e1
             v = ((x - bx) * (cx_ - bx) + (y - by) * (cy_ - by)) / e2
             du, dv = max(-u, 0, u - e1), max(-v, 0, v - e2)
-            if math.hypot(du, dv) < 0.49:
+            if math.hypot(du, dv) < 0.49 + HOUSING_CLEAR and v > -0.49:
                 sys.exit(f"{name}: track runs over the Control Unit housing near ({x:.1f}, {y:.1f})")
     xs = [p[0] for t in all_pts for p in t] + [p[0] for p in hp]
     ys = [p[1] for t in all_pts for p in t] + [p[1] for p in hp]
@@ -701,8 +720,11 @@ double lane change, yellow = single lane change, violet = junction, blue =
 curve 2, green = banked curve 2, pink = curve 3, turquoise = cross switch, grey = a 90 degree bend made of two curve
 1/45 pieces or a single curve 1/45, black = standard pieces. White marks show the piece joints.
 
-Every layout has at least a 1/3 straight before and after the start piece.
-A curve does not fit there, because the Control Unit housing is in the way.
+Before the start piece lies a 1/3 straight and at least one more straight.
+The housing of the Control Unit is longer than the start piece, and this
+keeps it 114 mm or more away from the bend before the start. A straight or
+a lane change follows the start piece. The script stops if any track comes
+closer than about 3 cm to the housing.
 
 The four-lane layouts use two start pieces side by side on the one Control
 Unit, which feeds both. Each pair of lanes is its own track. Cars cannot move
@@ -795,6 +817,7 @@ def main():
     os.makedirs(root, exist_ok=True)
     md, items = [], []
     for slug, title, text, tracks, housing in LAYOUTS:
+        tracks = [(clear_start(codes), start, heading, mirror) for codes, start, heading, mirror in tracks]
         rep = check(title, tracks, AREA, housing)
         items.append((title, rep, tracks))
         svg(title, tracks, rep, os.path.join(root, slug + ".svg"))
