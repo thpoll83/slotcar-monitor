@@ -990,9 +990,13 @@ namespace {
 
 int layoutIndex = 0;
 bool layoutShowParts = false;
+bool layoutSolid = false;  // 3D view of the drawing
+int layoutAngle = 20;      // degrees the 3D view is turned
 
 // Colours by LayoutLine kind, see layout_data.h.
-const uint32_t LAYOUT_COLORS[9] = {0x9aa4af, 0xe53935, 0xfb8c00, 0xfdd835, 0x9c6bff, 0x42a5f5, 0x26c6a6, 0xec5fa8, 0x00bcd4};
+// Start piece white, every lane change red, 1/3 straight darker and curve 1/45 lighter than the road.
+const uint32_t LAYOUT_COLORS[11] = {0x9aa4af, 0xf2f4f7, 0xe53935, 0xe53935, 0x9c6bff, 0x42a5f5,
+                                    0x26c6a6, 0xec5fa8, 0xe53935, 0x6d7782, 0xc3cad2};
 
 const uint32_t LAYOUT_BRIDGE_EDGE = 0xff7043;
 
@@ -1074,18 +1078,244 @@ void maskPaint(const MaskBox& box, uint32_t color) {
   }
 }
 
-void layoutLine(const LayoutLine& ln, float width, uint32_t color) {
+// How a point of the layout lands in the picture. Flat: as stored. 3D: turned
+// around the middle, seen from above at an angle, bridges lifted.
+struct LayoutView {
+  bool solid = false;
+  float ca = 1, sa = 0, scale = 1, ox = 0, oy = 0;
+};
+LayoutView layoutView;
+
+const float LAYOUT_TILT_Y = 0.55f;  // depth shrinks to this share
+const float LAYOUT_TILT_Z = 0.83f;  // height shows with this share
+
+void layoutProject(float x, float y, float z, float& sx, float& sy) {
+  const LayoutView& v = layoutView;
+  if (!v.solid) {
+    sx = x;
+    sy = y;
+    return;
+  }
+  x -= LAYOUT_VIEW_W / 2.0f;
+  y -= LAYOUT_VIEW_H / 2.0f;
+  sx = v.ox + (x * v.ca - y * v.sa) * v.scale;
+  sy = v.oy + ((x * v.sa + y * v.ca) * LAYOUT_TILT_Y - z * LAYOUT_TILT_Z) * v.scale;
+}
+
+// Marks the pixels inside a four-sided face without dents. The corners go around the face.
+// A pixel counts by how far its middle lies inside the nearest edge.
+void maskQuad(const MaskBox& box, float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3) {
+  const float qx[4] = {x0, x1, x2, x3}, qy[4] = {y0, y1, y2, y3};
+  float area = 0, nx[4], ny[4];
+  bool edge[4];
+  for (int e = 0; e < 4; e++) {
+    int f = (e + 1) & 3;
+    area += qx[e] * qy[f] - qx[f] * qy[e];
+    float dx = qx[f] - qx[e], dy = qy[f] - qy[e], len = sqrtf(dx * dx + dy * dy);
+    edge[e] = len > 0.001f;
+    nx[e] = edge[e] ? -dy / len : 0;
+    ny[e] = edge[e] ? dx / len : 0;
+  }
+  float turn = area < 0 ? -1.0f : 1.0f;
+  for (int y = box.y0; y <= box.y1; y++) {
+    for (int x = box.x0; x <= box.x1; x++) {
+      float inside = 1;
+      for (int e = 0; e < 4 && inside > 0; e++) {
+        if (!edge[e]) continue;
+        float d = turn * ((x + 0.5f - qx[e]) * nx[e] + (y + 0.5f - qy[e]) * ny[e]) + 0.5f;
+        if (d < inside) inside = d;
+      }
+      maskPut(x, y, inside);
+    }
+  }
+}
+
+// Writes a word onto a flat face of the picture, lying on the face like paint. u: the four corners
+// of the face in layout pixels, z: its height. The word runs along the longer side.
+void layoutWrite(const char* word, const LayoutPoint* u, float z, uint32_t color) {
+  const lv_font_t* font = &font_ui_18;
+  enum { TW = 96, TH = 24 };
+  static uint8_t ink[TW * TH];
+  memset(ink, 0, sizeof ink);
+  int pen = 0, top = TH, bottom = 0;
+  for (const char* c = word; *c; c++) {
+    lv_font_glyph_dsc_t g;
+    if (!lv_font_get_glyph_dsc(font, &g, uint8_t(*c), uint8_t(c[1]))) continue;
+    const uint8_t* bits = lv_font_get_glyph_bitmap(font, uint8_t(*c));
+    int gy = font->line_height - font->base_line - g.box_h - g.ofs_y;
+    for (int y = 0; bits && g.bpp == 4 && y < g.box_h; y++) {
+      for (int x = 0; x < g.box_w; x++) {
+        int n = y * g.box_w + x, tx = pen + g.ofs_x + x, ty = gy + y;
+        uint8_t a = (n & 1) ? bits[n / 2] & 0x0f : bits[n / 2] >> 4;
+        if (!a || tx < 0 || tx >= TW || ty < 0 || ty >= TH) continue;
+        ink[ty * TW + tx] = uint8_t(a * 17);
+        if (ty < top) top = ty;
+        if (ty > bottom) bottom = ty;
+      }
+    }
+    pen += g.adv_w;
+  }
+  if (pen <= 0 || bottom < top) return;
+  float wordW = pen, wordH = bottom - top + 1;
+
+  // Along the longer side, turned so that the word reads from left to right in the picture.
+  float ax = (u[1].x - u[0].x) / 8.0f, ay = (u[1].y - u[0].y) / 8.0f;
+  float bx = (u[2].x - u[1].x) / 8.0f, by = (u[2].y - u[1].y) / 8.0f;
+  float longSide = sqrtf(ax * ax + ay * ay), shortSide = sqrtf(bx * bx + by * by);
+  if (shortSide > longSide) {
+    float t = ax; ax = bx; bx = t;
+    t = ay; ay = by; by = t;
+    t = longSide; longSide = shortSide; shortSide = t;
+  }
+  if (longSide < 1) return;
+  ax /= longSide;
+  ay /= longSide;
+  const LayoutView& v = layoutView;
+  if ((v.solid ? ax * v.ca - ay * v.sa : ax) < 0) {
+    ax = -ax;
+    ay = -ay;
+  }
+  float mx = (u[0].x + u[1].x + u[2].x + u[3].x) / 32.0f, my = (u[0].y + u[1].y + u[2].y + u[3].y) / 32.0f;
+  float size = longSide * 0.8f / wordW;  // layout pixels per pixel of the word
+  if (shortSide * 0.7f / wordH < size) size = shortSide * 0.7f / wordH;
+
   MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
-  const LayoutPoint* pt = &kLayoutPoints[ln.first];
-  for (int i = 0; i + 1 < ln.count; i++) {
-    float xa = pt[i].x / 8.0f, ya = pt[i].y / 8.0f, xb = pt[i + 1].x / 8.0f, yb = pt[i + 1].y / 8.0f;
-    maskSegment(xa, ya, xb, yb, width / 2);
-    maskGrow(box, xa, ya, xb, yb, width / 2 + 1);
+  for (int c = 0; c < 4; c++) {
+    float sx, sy;
+    layoutProject(u[c].x / 8.0f, u[c].y / 8.0f, z, sx, sy);
+    maskGrow(box, sx, sy, sx, sy, 1);
+  }
+  for (int y = box.y0; y <= box.y1; y++) {
+    for (int x = box.x0; x <= box.x1; x++) {
+      // Back from the picture to the face, then to the word.
+      float lx = x + 0.5f, ly = y + 0.5f;
+      if (v.solid) {
+        float px = (lx - v.ox) / v.scale, py = ((ly - v.oy) / v.scale + z * LAYOUT_TILT_Z) / LAYOUT_TILT_Y;
+        lx = px * v.ca + py * v.sa + LAYOUT_VIEW_W / 2.0f;
+        ly = -px * v.sa + py * v.ca + LAYOUT_VIEW_H / 2.0f;
+      }
+      float dx = lx - mx, dy = ly - my;
+      float tx = (dx * ax + dy * ay) / size + wordW / 2 - 0.5f;
+      float ty = (-dx * ay + dy * ax) / size + top + wordH / 2 - 0.5f;
+      int ix = int(floorf(tx)), iy = int(floorf(ty));
+      if (ix < -1 || ix >= TW || iy < -1 || iy >= TH) continue;
+      float fx = tx - ix, fy = ty - iy;
+      auto at = [&](int qx, int qy) { return qx < 0 || qx >= TW || qy < 0 || qy >= TH ? 0.0f : float(ink[qy * TW + qx]); };
+      float a = (at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx) * (1 - fy) + (at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx) * fy;
+      maskPut(x, y, a / 255.0f);
+    }
   }
   maskPaint(box, color);
 }
 
-bool layoutRender(const LayoutInfo& li) {
+enum LayoutStroke { STROKE_TOP, STROKE_SIDE, STROKE_SHADOW };
+
+// side: the same band a few pixels lower, which reads as the edge of the piece.
+// shadow: the band on the floor.
+// The track is a flat band: at every point it reaches half its width to both sides, across the
+// direction of travel. So it ends straight at the joint of its last piece, in the flat view and
+// seen at an angle, and it gets narrower where the view shortens it.
+void layoutLine(const LayoutLine& ln, float width, uint32_t color, LayoutStroke how = STROKE_TOP) {
+  if (ln.count < 2) return;
+  MaskBox all = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
+  const LayoutPoint* pt = &kLayoutPoints[ln.first];
+  float half = width / 2 / layoutView.scale, drop = how == STROKE_SIDE ? width * 0.3f : 0;
+  float lx0 = 0, ly0 = 0, rx0 = 0, ry0 = 0;
+  for (int i = 0; i < ln.count; i++) {
+    const LayoutPoint& a = pt[i > 0 ? i - 1 : 0];
+    const LayoutPoint& b = pt[i + 1 < ln.count ? i + 1 : i];
+    float dx = b.x - a.x, dy = b.y - a.y, len = sqrtf(dx * dx + dy * dy);
+    if (len < 0.01f) continue;
+    float ox = -dy / len * half, oy = dx / len * half;
+    float z = how == STROKE_SHADOW ? 0 : pt[i].z / 8.0f, lx, ly, rx, ry;
+    layoutProject(pt[i].x / 8.0f + ox, pt[i].y / 8.0f + oy, z, lx, ly);
+    layoutProject(pt[i].x / 8.0f - ox, pt[i].y / 8.0f - oy, z, rx, ry);
+    ly += drop;
+    ry += drop;
+    if (i) {
+      // Every face but the last reaches a little into the next one, so no seam shows.
+      float ex = 0, ey = 0;
+      if (i + 1 < ln.count) {
+        float fx = (lx + rx - lx0 - rx0) / 2, fy = (ly + ry - ly0 - ry0) / 2, flen = sqrtf(fx * fx + fy * fy);
+        if (flen > 0.01f) {
+          ex = fx / flen * 0.8f;
+          ey = fy / flen * 0.8f;
+        }
+      }
+      MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
+      maskGrow(box, lx0, ly0, rx + ex, ry + ey, 1);
+      maskGrow(box, rx0, ry0, lx + ex, ly + ey, 1);
+      maskQuad(box, lx0, ly0, rx0, ry0, rx + ex, ry + ey, lx + ex, ly + ey);
+      maskGrow(all, lx0, ly0, rx + ex, ry + ey, 1);
+      maskGrow(all, rx0, ry0, lx + ex, ly + ey, 1);
+    }
+    lx0 = lx;
+    ly0 = ly;
+    rx0 = rx;
+    ry0 = ry;
+  }
+  maskPaint(all, color);
+}
+
+// A thin round line along the middle of the track, between the two lanes.
+void layoutLane(const LayoutLine& ln, uint32_t color) {
+  MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
+  const LayoutPoint* pt = &kLayoutPoints[ln.first];
+  float xa = 0, ya = 0;
+  for (int i = 0; i < ln.count; i++) {
+    float xb, yb;
+    layoutProject(pt[i].x / 8.0f, pt[i].y / 8.0f, pt[i].z / 8.0f, xb, yb);
+    if (i) {
+      maskSegment(xa, ya, xb, yb, 0.5f);
+      maskGrow(box, xa, ya, xb, yb, 2);
+    }
+    xa = xb;
+    ya = yb;
+  }
+  maskPaint(box, color);
+}
+
+uint32_t layoutDark(uint32_t color) {
+  return ((color >> 16 & 0xff) * 5 / 10) << 16 | ((color >> 8 & 0xff) * 5 / 10) << 8 | (color & 0xff) * 5 / 10;
+}
+
+uint32_t layoutColor(const LayoutLine& ln) {
+  return LAYOUT_COLORS[(ln.kind & 0x0f) <= 10 ? (ln.kind & 0x0f) : 0];
+}
+
+// Sets the 3D view so that the turned layout fills the picture.
+void layoutFit(const LayoutInfo& li, int angle, float width) {
+  LayoutView& v = layoutView;
+  v = LayoutView();
+  v.solid = true;
+  v.ca = cosf(angle * 0.0174533f);
+  v.sa = sinf(angle * 0.0174533f);
+  float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+  auto take = [&](float x, float y, float z) {
+    float sx, sy;
+    layoutProject(x, y, z, sx, sy);
+    if (sx < x0) x0 = sx;
+    if (sx > x1) x1 = sx;
+    if (sy < y0) y0 = sy;
+    if (sy > y1) y1 = sy;
+  };
+  for (int i = 0; i < li.lineCount; i++) {
+    const LayoutLine& ln = kLayoutLines[li.firstLine + i];
+    for (int k = 0; k < ln.count; k++) {
+      const LayoutPoint& p = kLayoutPoints[ln.first + k];
+      take(p.x / 8.0f, p.y / 8.0f, 0);
+      take(p.x / 8.0f, p.y / 8.0f, p.z / 8.0f);
+    }
+  }
+  float margin = width * 1.2f + 4;
+  float sx = (LAYOUT_VIEW_W - 2 * margin) / (x1 - x0 + 0.01f), sy = (LAYOUT_VIEW_H - 2 * margin) / (y1 - y0 + 0.01f);
+  v.scale = sx < sy ? sx : sy;
+  if (v.scale > 1.5f) v.scale = 1.5f;
+  v.ox = LAYOUT_VIEW_W / 2.0f - (x0 + x1) / 2 * v.scale;
+  v.oy = LAYOUT_VIEW_H / 2.0f - (y0 + y1) / 2 * v.scale;
+}
+
+bool layoutRender(const LayoutInfo& li, bool solid, int angle) {
   const size_t count = size_t(LAYOUT_VIEW_W) * LAYOUT_VIEW_H;
   if (!layoutPixels) layoutPixels = static_cast<lv_color_t*>(layoutAlloc(count * sizeof(lv_color_t)));
   if (!layoutMask) layoutMask = static_cast<uint8_t*>(layoutAlloc(count));
@@ -1094,26 +1324,171 @@ bool layoutRender(const LayoutInfo& li) {
   for (size_t i = 0; i < count; i++) layoutPixels[i] = C(COL_PANEL);
 
   float width = li.lineWidth / 8.0f;
-  // Track on the floor first. Bridges go on top with a dark gap and a coloured edge so the crossing reads.
-  for (int pass = 0; pass < 2; pass++) {
-    for (int i = 0; i < li.lineCount && pass == 1; i++) {
-      const LayoutLine& ln = kLayoutLines[li.firstLine + i];
-      if (ln.kind & 0x80) layoutLine(ln, width + 8, COL_PANEL);
-    }
-    for (int i = 0; i < li.lineCount && pass == 1; i++) {
-      const LayoutLine& ln = kLayoutLines[li.firstLine + i];
-      if (ln.kind & 0x80) layoutLine(ln, width + 4, LAYOUT_BRIDGE_EDGE);
-    }
+  layoutView = LayoutView();
+  if (solid) {
+    layoutFit(li, angle, width);
+    width *= layoutView.scale;
+    if (width < 3) width = 3;
+  }
+  auto each = [&](bool up, float w, int fixed, LayoutStroke how) {
     for (int i = 0; i < li.lineCount; i++) {
       const LayoutLine& ln = kLayoutLines[li.firstLine + i];
-      bool up = ln.kind & 0x80;
-      if (up != (pass == 1)) continue;
-      layoutLine(ln, width, LAYOUT_COLORS[(ln.kind & 0x0f) <= 8 ? (ln.kind & 0x0f) : 0]);
+      if (ln.kind & 0x40 || bool(ln.kind & 0x80) != up) continue;
+      layoutLine(ln, w, fixed >= 0 ? uint32_t(fixed) : how == STROKE_SIDE ? layoutDark(layoutColor(ln)) : layoutColor(ln), how);
+    }
+  };
+  // A fine line between the two lanes and a black stroke at every joint between pieces.
+  const uint32_t laneColor = 0x39424d, jointColor = 0x05070a;
+  auto marks = [&](bool up) {
+    for (int i = 0; i < li.lineCount; i++) {
+      const LayoutLine& ln = kLayoutLines[li.firstLine + i];
+      if (!(ln.kind & 0x40) && bool(ln.kind & 0x80) == up) layoutLane(ln, laneColor);
+    }
+    MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
+    int first = li.firstJoint + (up ? li.floorJoints : 0), n = up ? li.bridgeJoints : li.floorJoints;
+    for (int i = first; i < first + n; i++) {
+      const LayoutPoint& a = kLayoutJoints[2 * i];
+      const LayoutPoint& b = kLayoutJoints[2 * i + 1];
+      float xa, ya, xb, yb;
+      layoutProject(a.x / 8.0f, a.y / 8.0f, a.z / 8.0f, xa, ya);
+      layoutProject(b.x / 8.0f, b.y / 8.0f, b.z / 8.0f, xb, yb);
+      maskSegment(xa, ya, xb, yb, 0.7f);
+      maskGrow(box, xa, ya, xb, yb, 2);
+    }
+    maskPaint(box, jointColor);
+  };
+  // The Control Unit's housing beside the start piece: a low box in 3D, a plate in the flat view.
+  // It comes after the track on the floor, because its lid hides what lies behind it, and before
+  // the bridges, which pass over it.
+  auto unit = [&]() {
+    const LayoutPoint* u = &kLayoutUnits[4 * (&li - kLayouts)];
+    float tall = solid ? li.lineWidth / 8.0f * 0.5f : 0;
+    for (int level = 0; level < (solid ? 2 : 1); level++) {
+      float x[4], y[4];
+      MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
+      for (int c = 0; c < 4; c++) {
+        layoutProject(u[c].x / 8.0f, u[c].y / 8.0f, 0, x[c], y[c]);
+        if (level == 0 && solid) {
+          // The walls: the floor outline joined with the lifted one.
+          float tx, ty;
+          layoutProject(u[c].x / 8.0f, u[c].y / 8.0f, tall, tx, ty);
+          maskSegment(x[c], y[c], tx, ty, 1.5f);
+          maskGrow(box, x[c], y[c], tx, ty, 3);
+        } else if (solid) {
+          layoutProject(u[c].x / 8.0f, u[c].y / 8.0f, tall, x[c], y[c]);
+        }
+      }
+      for (int c = 0; c < 4; c++) maskGrow(box, x[c], y[c], x[(c + 1) & 3], y[(c + 1) & 3], 2);
+      maskQuad(box, x[0], y[0], x[1], y[1], x[2], y[2], x[3], y[3]);
+      if (level == 0 && solid) {
+        for (int c = 0; c < 4; c++) {
+          float tx[2], ty[2];
+          layoutProject(u[c].x / 8.0f, u[c].y / 8.0f, tall, tx[0], ty[0]);
+          layoutProject(u[(c + 1) & 3].x / 8.0f, u[(c + 1) & 3].y / 8.0f, tall, tx[1], ty[1]);
+          maskQuad(box, x[c], y[c], x[(c + 1) & 3], y[(c + 1) & 3], tx[1], ty[1], tx[0], ty[0]);
+          maskGrow(box, tx[0], ty[0], tx[1], ty[1], 2);
+        }
+        maskPaint(box, 0x2c343d);
+      } else {
+        maskPaint(box, 0x4a5561);
+        for (int c = 0; c < 4; c++) maskSegment(x[c], y[c], x[(c + 1) & 3], y[(c + 1) & 3], 0.6f);
+        maskPaint(box, 0x8a96a3);
+        layoutWrite("Start", u, tall, 0xf2f4f7);
+      }
+    }
+  };
+  // Track on the floor first. Bridges go on top with a coloured edge so the crossing reads.
+  if (solid) {
+    each(true, width, 0x0d1116, STROKE_SHADOW);
+    each(false, width, -1, STROKE_SIDE);
+    each(false, width, -1, STROKE_TOP);
+    marks(false);
+    unit();
+    // Supports: a post from the floor to the bridge every eighth point.
+    for (int i = 0; i < li.lineCount; i++) {
+      const LayoutLine& ln = kLayoutLines[li.firstLine + i];
+      if (!(ln.kind & 0x80) || ln.kind & 0x40) continue;
+      MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
+      for (int k = 0; k < ln.count; k += 8) {
+        const LayoutPoint& p = kLayoutPoints[ln.first + k];
+        if (p.z < li.lineWidth) continue;  // lower than one track width
+        float xa, ya, xb, yb;
+        layoutProject(p.x / 8.0f, p.y / 8.0f, 0, xa, ya);
+        layoutProject(p.x / 8.0f, p.y / 8.0f, p.z / 8.0f, xb, yb);
+        maskSegment(xa, ya, xb, yb, 1.4f);
+        maskGrow(box, xa, ya, xb, yb, 3);
+      }
+      maskPaint(box, 0x6f7a86);
+    }
+    each(true, width, -1, STROKE_SIDE);
+    each(true, width + 3, LAYOUT_BRIDGE_EDGE, STROKE_TOP);
+    each(true, width, -1, STROKE_TOP);
+  } else {
+    each(false, width, -1, STROKE_TOP);
+    marks(false);
+    unit();
+    each(true, width + 8, COL_PANEL, STROKE_TOP);
+    each(true, width + 4, LAYOUT_BRIDGE_EDGE, STROKE_TOP);
+    each(true, width, -1, STROKE_TOP);
+  }
+  marks(true);
+  if (solid) {
+    // Loopings stand on the track as a band of small faces. The faces are painted from the far
+    // one to the near one. The side the cars drive on is light, the back is dark.
+    static uint16_t order[256];
+    static float depth[256];
+    int n = 0;
+    const LayoutView& v = layoutView;
+    auto towardEye = [&](float x, float y, float z) { return (x * v.sa + y * v.ca) * LAYOUT_TILT_Z + z * LAYOUT_TILT_Y; };
+    for (int i = 0; i < li.lineCount; i++) {
+      const LayoutLine& ln = kLayoutLines[li.firstLine + i];
+      if (!(ln.kind & 0x40)) continue;
+      for (int q = 0; q + 3 < ln.count && n < 256; q += 2) {
+        const LayoutPoint* p = &kLayoutPoints[ln.first + q];
+        float d = towardEye(p[0].x + p[3].x, p[0].y + p[3].y, p[0].z + p[3].z);
+        int k = n++;
+        for (; k > 0 && depth[k - 1] > d; k--) {
+          depth[k] = depth[k - 1];
+          order[k] = order[k - 1];
+        }
+        depth[k] = d;
+        order[k] = uint16_t(ln.first + q);
+      }
+    }
+    for (int k = 0; k < n; k++) {
+      const LayoutPoint* p = &kLayoutPoints[order[k]];  // left, right, next left, next right
+      float ux = p[1].x - p[0].x, uy = p[1].y - p[0].y, uz = p[1].z - p[0].z;
+      float wx = p[2].x - p[0].x, wy = p[2].y - p[0].y, wz = p[2].z - p[0].z;
+      bool front = towardEye(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) > 0;
+      float x[4], y[4];
+      for (int c = 0; c < 4; c++) layoutProject(p[c].x / 8.0f, p[c].y / 8.0f, p[c].z / 8.0f, x[c], y[c]);
+      // Each face reaches a little into the next one, so no gap shows between them.
+      for (int c = 0; c < 2; c++) {
+        float dx = x[c + 2] - x[c], dy = y[c + 2] - y[c], len = sqrtf(dx * dx + dy * dy);
+        if (len > 0.01f) {
+          x[c + 2] += dx / len * 0.7f;
+          y[c + 2] += dy / len * 0.7f;
+        }
+      }
+      MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
+      maskGrow(box, x[0], y[0], x[3], y[3], 2);
+      maskGrow(box, x[1], y[1], x[2], y[2], 2);
+      maskQuad(box, x[0], y[0], x[1], y[1], x[3], y[3], x[2], y[2]);
+      maskPaint(box, front ? LAYOUT_COLORS[7] : 0xa3447a);
+      // Rims and the line between the lanes.
+      maskSegment(x[0], y[0], x[2], y[2], 0.6f);
+      maskSegment(x[1], y[1], x[3], y[3], 0.6f);
+      maskPaint(box, front ? 0x7a2f58 : 0x5e2446);
+      if (front) {
+        maskSegment((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (x[2] + x[3]) / 2, (y[2] + y[3]) / 2, 0.5f);
+        maskPaint(box, 0x7a2f58);
+      }
     }
   }
-  for (int i = 0; i < li.loopCount; i++) {
+  for (int i = 0; i < li.loopCount && !solid; i++) {
     const LayoutLoop& lp = kLayoutLoops[li.firstLoop + i];
-    float cx = lp.x / 8.0f, cy = lp.y / 8.0f, r = lp.r / 8.0f, half = width > 8 ? 2.5f : 2.0f;
+    float cx, cy, r = lp.r / 8.0f * layoutView.scale, half = width > 8 ? 2.5f : 2.0f;
+    layoutProject(lp.x / 8.0f, lp.y / 8.0f, 0, cx, cy);
     MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
     maskRing(cx, cy, r, half);
     maskGrow(box, cx - r, cy - r, cx + r, cy + r, half + 1);
@@ -1124,7 +1499,7 @@ bool layoutRender(const LayoutInfo& li) {
 
 void layoutDraw(lv_obj_t* scr, const LayoutInfo& li) {
   lv_obj_t* view = panel(scr, 6, HEADER_H + 4, LAYOUT_VIEW_W, LAYOUT_VIEW_H, COL_PANEL);
-  if (!layoutRender(li)) return;
+  if (!layoutRender(li, layoutSolid, layoutAngle)) return;
   layoutImage.header.cf = LV_IMG_CF_TRUE_COLOR;
   layoutImage.header.always_zero = 0;
   layoutImage.header.w = LAYOUT_VIEW_W;
@@ -1145,9 +1520,11 @@ void layoutStep(lv_event_t* e) {
 
 }  // namespace
 
-void uiSelectLayout(int index, bool parts) {
+void uiSelectLayout(int index, bool parts, bool solid, int angle) {
   layoutIndex = index < 0 ? 0 : index >= LAYOUT_COUNT ? LAYOUT_COUNT - 1 : index;
   layoutShowParts = parts;
+  layoutSolid = solid;
+  layoutAngle = angle;
 }
 
 void uiShowLayouts() {
@@ -1193,6 +1570,65 @@ void uiShowLayouts() {
              unsigned(li.lapMm[0] % 1000 / 10));
   lv_obj_t* lap = cell(scr, &font_ui_24, COL_BEST, W - 12 - 250, y, 250, LV_TEXT_ALIGN_RIGHT);
   lv_label_set_text(lap, buf);
+  if (!layoutShowParts) {
+    // Legend for the colours this layout uses, in the corner beside the buttons.
+    bool used[11] = {false};
+    for (int i = 0; i < li.lineCount; i++) {
+      uint8_t kind = kLayoutLines[li.firstLine + i].kind;
+      if (!(kind & 0x40) && (kind & 0x0f) <= 10) used[kind & 0x0f] = true;
+    }
+    struct Entry { bool show; uint32_t color; StrId text; };
+    const Entry entries[] = {
+        {used[2] || used[3] || used[8], LAYOUT_COLORS[2], S_LEGEND_SWITCH},
+        {used[9], LAYOUT_COLORS[9], S_LEGEND_THIRD},
+        {used[10], LAYOUT_COLORS[10], S_LEGEND_CURVE45},
+        {used[4], LAYOUT_COLORS[4], S_LEGEND_JUNCTION},
+        {used[5], LAYOUT_COLORS[5], S_LEGEND_CURVE2},
+        {used[6], LAYOUT_COLORS[6], S_LEGEND_BANKED},
+        {used[7], LAYOUT_COLORS[7], S_LEGEND_CURVE3},
+        {li.loopCount > 0, LAYOUT_COLORS[7], S_LEGEND_LOOP},
+    };
+    int left = layoutSolid ? 156 : 82;
+    lv_obj_t* legend = lv_obj_create(scr);
+    lv_obj_remove_style_all(legend);
+    lv_obj_set_pos(legend, left, H - BTN_H - 2);
+    lv_obj_set_size(legend, W - 8 - left, BTN_H);
+    lv_obj_set_flex_flow(legend, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(legend, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(legend, 8, 0);
+    lv_obj_set_style_pad_row(legend, 2, 0);
+    lv_obj_clear_flag(legend, LV_OBJ_FLAG_SCROLLABLE);
+    for (const Entry& e : entries) {
+      if (!e.show) continue;
+      lv_obj_t* item = lv_obj_create(legend);
+      lv_obj_remove_style_all(item);
+      lv_obj_set_size(item, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+      lv_obj_set_flex_flow(item, LV_FLEX_FLOW_ROW);
+      lv_obj_set_flex_align(item, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+      lv_obj_set_style_pad_column(item, 4, 0);
+      lv_obj_t* dot = lv_obj_create(item);
+      lv_obj_remove_style_all(dot);
+      lv_obj_set_size(dot, 14, 8);
+      lv_obj_set_style_radius(dot, 2, 0);
+      lv_obj_set_style_bg_color(dot, C(e.color), 0);
+      lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+      lv_obj_t* name = lv_label_create(item);
+      lv_label_set_text(name, T(e.text));
+      lv_obj_set_style_text_font(name, &font_ui_14, 0);
+      lv_obj_set_style_text_color(name, C(COL_DIM), 0);
+    }
+    button(scr, layoutSolid ? "2D" : "3D", 6, H - BTN_H - 2, 68, BTN_H,
+           [](lv_event_t*) {
+             layoutSolid = !layoutSolid;
+             uiShowLayouts();
+           },
+           nullptr, layoutSolid ? COL_ACCENT : COL_PANEL2);
+    if (layoutSolid)
+      button(scr, LV_SYMBOL_REFRESH, 80, H - BTN_H - 2, 68, BTN_H, [](lv_event_t*) {
+        layoutAngle = (layoutAngle + 30) % 360;
+        uiShowLayouts();
+      });
+  }
   show(scr, SCR_LAYOUT);
 }
 

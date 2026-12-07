@@ -147,6 +147,25 @@ def samples(segs):
 # The Control Unit housing lies beside the start piece: 342 mm along the track,
 # about 175 mm deep (measured off a photo). Keep 1.5 u clear beside the track.
 HOUSING_LEN, HOUSING_DEPTH = 3.0, 1.5
+HOUSING_CLEAR = 0.25   # free space around the housing, about 3 cm, because its size is an estimate
+
+
+def clear_start(codes):
+    """Moves the first straight after the start piece in front of it: a standard straight, or a
+    1/3 straight where a lane change follows. Straights on one line can swap places, so the track
+    stays the same, but the housing of the Control Unit then lies 342 mm (or 114 mm) away from
+    the bend before the start instead of touching it."""
+    codes = list(codes)
+    first = codes.index("T") + 1
+    run = []
+    for i in range(first, len(codes)):
+        if codes[i] not in ("S", "s"):
+            break
+        run.append(i)
+    pick = next((i for i in run if codes[i] == "S"), run[0] if run else None)
+    if pick is None:
+        return codes
+    return [codes[pick]] + codes[:pick] + codes[pick + 1:]
 
 
 def housing_rect(tracks, housing):
@@ -263,13 +282,16 @@ def check(name, tracks, area_mm, housing):
                         sys.exit(f"{name}: tracks {a} and {b} overlap near ({x:.1f}, {y:.1f})")
     # nothing may lie on the Control Unit housing
     hp = housing_rect(tracks, housing)
-    hx0, hx1 = min(p[0] for p in hp) - 0.49, max(p[0] for p in hp) + 0.49
-    hy0, hy1 = min(p[1] for p in hp) - 0.49, max(p[1] for p in hp) + 0.49
-    hmx, hmy = sum(p[0] for p in hp) / 4, sum(p[1] for p in hp) / 4
+    # Every point of a centre line must stay half a track width (0.49 u) plus HOUSING_CLEAR off the
+    # housing's rectangle. Only the start straight itself, which runs along one edge, may touch it.
+    (ax, ay), (bx, by), (cx_, cy_) = hp[0], hp[1], hp[2]
+    e1, e2 = math.hypot(bx - ax, by - ay), math.hypot(cx_ - bx, cy_ - by)
     for t in all_pts:
         for (x, y) in t:
-            # the start straight itself touches the housing edge, so only count points beyond it
-            if hx0 < x < hx1 and hy0 < y < hy1 and math.hypot(x - hmx, y - hmy) < HOUSING_DEPTH / 2 + 0.6:
+            u = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / e1
+            v = ((x - bx) * (cx_ - bx) + (y - by) * (cy_ - by)) / e2
+            du, dv = max(-u, 0, u - e1), max(-v, 0, v - e2)
+            if math.hypot(du, dv) < 0.49 + HOUSING_CLEAR and v > -0.49:
                 sys.exit(f"{name}: track runs over the Control Unit housing near ({x:.1f}, {y:.1f})")
     xs = [p[0] for t in all_pts for p in t] + [p[0] for p in hp]
     ys = [p[1] for t in all_pts for p in t] + [p[1] for p in hp]
@@ -496,41 +518,92 @@ LAYOUTS.append(("18-linked-eight-and-hexagon", "Linked eight and hexagon",
 # The monitor shows the layouts on its own screen. This writes them as line
 # strips in screen pixels, so the firmware only has to draw lines.
 VIEW_W, VIEW_H = 468, 186
+BRIDGE_LIFT = 2.6   # height of a bridge in the 3D view, in track widths
 KIND = {"T": 1, "D": 2, "Q": 8, "WL": 3, "WR": 3, "X": 4, "Xc": 4, "L2": 5, "R2": 5, "l2": 5, "r2": 5,
-        "B2L": 6, "B2R": 6, "bl": 6, "br": 6, "L3": 7, "R3": 7, "l3": 7, "r3": 7}
+        "B2L": 6, "B2R": 6, "bl": 6, "br": 6, "L3": 7, "R3": 7, "l3": 7, "r3": 7,
+        "s": 9, "l1": 10, "r1": 10, "l": 10, "r": 10}
 
 
 def screen_data(tracks, rep):
-    """Returns (line width, [(kind, [(x, y)])], [(x, y, r)] for loopings) in 1/8 pixel of the drawing area."""
+    """Returns (line width, [(kind, [(x, y)])], [(x, y, r)] for loopings) in 1/8 pixel of the drawing area. Every point carries its height in the same unit."""
     x0, y0, x1, y1 = rep["box"]
     scale = min(VIEW_W / (x1 - x0 + 1.2), VIEW_H / (y1 - y0 + 1.2))
     ox = (VIEW_W - (x1 - x0) * scale) / 2
     oy = (VIEW_H - (y1 - y0) * scale) / 2
-    lines, loops = [], []
+    lines, loops, joints = [], [], []
+    width = max(24, round(8 * scale * 0.86))
+    half = width / 2
     for codes, start, heading, mirror in tracks:
         sg = -1 if mirror else 1
         P = lambda x, y: (round(8 * (ox + (x - x0) * scale)), round(8 * (oy + (y1 - sg * y) * scale)))
         segs, _, _ = walk(codes, start, heading)
-        last = None
+        # Height of an elevated section: 0 at both ends, full (BRIDGE_LIFT track widths) after a ramp of 9 units, about 1 m.
+        # The pieces are flat and flex a little, so a ramp spreads over three standard straights or more.
+        seg_len = lambda kind, d: 0 if kind == "o" else math.hypot(d[2] - d[0], d[3] - d[1]) if kind == "s" else d[6] * d[8]
+        spans, pos = [], 0.0
         for c, kind, d in segs:
+            n = seg_len(kind, d)
+            if isinstance(c, Up):
+                if spans and abs(spans[-1][1] - pos) < 1e-9:
+                    spans[-1][1] = pos + n
+                else:
+                    spans.append([pos, pos + n])
+            pos += n
+        def height(at):
+            for a, b in spans:
+                if a - 1e-9 <= at <= b + 1e-9:
+                    t = max(0.0, min(1.0, min(at - a, b - at) / min(9.0, (b - a) / 2)))
+                    return round(BRIDGE_LIFT * width * t * t * (3 - 2 * t))
+            return 0
+        last, pos = None, 0.0
+        for c, kind, d in segs:
+            seg_start = pos
+            pos += seg_len(kind, d)
             if kind == "o":
                 loops.append(P((d[0] + d[2]) / 2, (d[1] + d[3]) / 2) + (round(8 * 1.25 * scale),))
+                # The same looping for the 3D view: one turn of a standing spiral as a band. Each step
+                # stores the two edges of the band, ordered so that the surface the cars drive on
+                # faces the middle of the looping.
+                lsg = 1 if c == "OL" else -1
+                sx_, sy_ = d[2] - d[0], d[3] - d[1]
+                hx_, hy_ = lsg * sy_, -lsg * sx_
+                def spot(i, side):
+                    a_ = 2 * math.pi * i / 48
+                    off = i / 48 + side * 0.43
+                    return P(d[0] + hx_ * 1.25 * math.sin(a_) + sx_ * off, d[1] + hy_ * 1.25 * math.sin(a_) + sy_ * off) \
+                        + (round(8 * scale * 1.25 * (1 - math.cos(a_))),)
+                band = [(spot(i, -1), spot(i, 1)) for i in range(49)]
+                (l0, r0), (l1, _) = band[11], band[12]          # a step near the quarter turn, where the band is steep
+                u, v = [r0[k] - l0[k] for k in range(3)], [l1[k] - l0[k] for k in range(3)]
+                nrm = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+                mid = P(d[0] + sx_ * 0.5, d[1] + sy_ * 0.5) + (round(8 * scale * 1.25),)
+                if sum(nrm[k] * (mid[k] - l0[k]) for k in range(3)) < 0:
+                    band = [(r, l) for l, r in band]
+                lines.append((7 | 0x40, [p for pair in band for p in pair]))
                 last = None
                 continue
             k = KIND.get(c, 0) | (0x80 if isinstance(c, Up) else 0)
             if kind == "s":
-                pts = [P(d[0], d[1]), P(d[2], d[3])]
+                n = max(1, round((pos - seg_start) / 1.5)) if isinstance(c, Up) else 1
+                pts = [P(d[0] + (d[2] - d[0]) * i / n, d[1] + (d[3] - d[1]) * i / n) + (height(seg_start + (pos - seg_start) * i / n),) for i in range(n + 1)]
             else:
                 xa, ya, xb, yb, cx, cy, r, left, ang = d
                 a0 = math.atan2(ya - cy, xa - cx)
                 n = max(2, round(math.degrees(ang) / 5))
-                pts = [P(cx + r * math.cos(a0 + (ang if left else -ang) * i / n), cy + r * math.sin(a0 + (ang if left else -ang) * i / n)) for i in range(n + 1)]
+                pts = [P(cx + r * math.cos(a0 + (ang if left else -ang) * i / n), cy + r * math.sin(a0 + (ang if left else -ang) * i / n)) + (height(seg_start + (pos - seg_start) * i / n),) for i in range(n + 1)]
+            # A joint: a stroke across the track where this piece begins.
+            (ax, ay, az), (bx, by, _) = pts[0], pts[1]
+            n = math.hypot(bx - ax, by - ay) or 1
+            hx, hy = -(by - ay) / n * half, (bx - ax) / n * half
+            joints.append(((round(ax + hx), round(ay + hy), az), (round(ax - hx), round(ay - hy), az)))
             if last is not None and lines[last][0] == k and lines[last][1][-1] == pts[0]:
                 lines[last][1].extend(pts[1:])
             else:
                 lines.append((k, pts))
                 last = len(lines) - 1
-    return max(24, round(8 * scale * 0.86)), lines, loops
+    joints.sort(key=lambda j: j[0][2] > 0)   # floor first, then the ones on bridges
+    unit = [(round(8 * (ox + (x - x0) * scale)), round(8 * (oy + (y1 - y) * scale)), 0) for x, y in rep["housing"]]
+    return width, lines, loops, joints, unit
 
 
 # German and Korean texts for the screen of the monitor. docs/tracks.md stays English.
@@ -551,34 +624,39 @@ PIECE_NAMES = {
     "Support pairs": ("Stützenpaare", "지지대 쌍"),
     "Single-lane straight, 342 mm": ("Einspurige Gerade, 342 mm", "1차선 직선, 342 mm"),
 }
+# Made-up names for the screen of the monitor, the same in every language. docs/tracks.md keeps the
+# descriptive titles and names these beside them.
 LAYOUT_NAMES = {
-    "Twin speedway": ("Doppel-Speedway", "트윈 스피드웨이"),
-    "Twin grand prix": ("Doppel-Grand-Prix", "트윈 그랑프리"),
-    "Twin figure eight": ("Doppel-Acht", "트윈 8자"),
-    "Four-lane oval": ("Vierspur-Oval", "4차선 오벌"),
-    "Long two-lane track": ("Lange Zweispurbahn", "긴 2차선 트랙"),
-    "Big figure eight": ("Große Acht", "큰 8자"),
-    "Twin hexagon": ("Doppel-Sechseck", "트윈 육각형"),
-    "Twin wide oval": ("Breites Doppeloval", "넓은 트윈 오벌"),
-    "Wide four-lane oval": ("Breites Vierspur-Oval", "넓은 4차선 오벌"),
-    "Twin round figure eight": ("Runde Doppel-Acht", "둥근 트윈 8자"),
-    "Twin bridge eight": ("Doppel-Brückenacht", "트윈 다리 8자"),
-    "Twin flyover": ("Doppel-Überführung", "트윈 고가도로"),
-    "Big bridge eight": ("Große Brückenacht", "큰 다리 8자"),
-    "Twin looping speedway": ("Doppel-Looping-Speedway", "트윈 루프 스피드웨이"),
-    "Long looping track": ("Lange Loopingbahn", "긴 루프 트랙"),
-    "Linked speedway": ("Verbundener Speedway", "연결 스피드웨이"),
-    "Linked grand prix and speedway": ("Grand Prix + Speedway", "그랑프리 + 스피드웨이"),
-    "Linked eight and hexagon": ("Acht + Sechseck", "8자 + 육각형"),
+    "Twin speedway": "Turbotal",
+    "Twin grand prix": "Kiesbett-Ring",
+    "Twin figure eight": "Brezelkurs",
+    "Four-lane oval": "Nudeltopf",
+    "Long two-lane track": "Schlangengrube",
+    "Big figure eight": "Achterbahn",
+    "Twin hexagon": "Wabenring",
+    "Twin wide oval": "Breitmaul",
+    "Wide four-lane oval": "Stadionrund",
+    "Twin round figure eight": "Doppelknoten",
+    "Twin bridge eight": "Brückenschlag",
+    "Twin flyover": "Überflieger",
+    "Big bridge eight": "Hochbahn",
+    "Twin looping speedway": "Loopingfieber",
+    "Long looping track": "Magenheber",
+    "Linked speedway": "Wechselstrom",
+    "Linked grand prix and speedway": "Zwillingskurs",
+    "Linked eight and hexagon": "Wabenacht",
 }
 
 
 def write_firmware_header(path, items):
     """items: [(title, rep, tracks)]"""
     cq = lambda t: t.replace("\\", "\\\\").replace('"', '\\"')
-    pts, lines, loops, infos = [], [], [], []
+    pts, lines, loops, infos, joints, units = [], [], [], [], [], []
     for title, rep, tracks in items:
-        width, ls, lp = screen_data(tracks, rep)
+        width, ls, lp, js, unit = screen_data(tracks, rep)
+        units += unit
+        first_joint, up_joints = len(joints), sum(1 for j in js if j[0][2] > 0)
+        joints += js
         first_line, first_loop = len(lines), len(loops)
         for k, p in ls:
             lines.append(f"{{{len(pts)}, {len(p)}, {k}}}")
@@ -593,30 +671,38 @@ def write_firmware_header(path, items):
                     parts[lang].append(f"{n} x {text}")
         laps = sorted(set(round(l / 10) * 10 for l in rep["lengths"]))
         name = title.split(" (needs")[0]
-        de, ko = LAYOUT_NAMES[name]
         cstr = lambda t: '"' + cq(t).replace(chr(10), chr(92) + "n") + '"'
-        names = ", ".join(cstr(t) for t in (de, name, ko))
+        names = ", ".join(cstr(LAYOUT_NAMES[name]) for _ in range(3))
         lists = ",\n    ".join(cstr(chr(10).join(p)) for p in parts)
         infos.append(f'  {{{{{names}}}, {round(rep["size"][0] / 10)}, {round(rep["size"][1] / 10)}, {{{laps[0]}, {laps[-1] if len(laps) > 1 else 0}}}, '
-                     f'{width}, {first_line}, {len(ls)}, {first_loop}, {len(lp)},\n   {{{lists}}}}},')
+                     f'{width}, {first_line}, {len(ls)}, {first_loop}, {len(lp)}, {first_joint}, {len(js) - up_joints}, {up_joints},\n   {{{lists}}}}},')
     out = ["// Generated by tools/track_layouts.py. Do not edit.", "#pragma once", "#include <stdint.h>", "",
            f"#define LAYOUT_VIEW_W {VIEW_W}", f"#define LAYOUT_VIEW_H {VIEW_H}", "",
            "// kind: 0 road, 1 start, 2 double lane change, 3 single lane change, 4 junction, 5 curve 2,",
-           "// 6 banked curve 2, 7 curve 3, 8 cross switch. Bit 7 set: the piece lies on a bridge.",
+           "// 6 banked curve 2, 7 curve 3, 8 cross switch, 9 1/3 straight, 10 curve 1/45.",
+           "// Bit 7 set: the piece lies on a bridge.",
+           "// Bit 6 set: a standing looping for the 3D view only, as pairs of points on the two edges of its band.",
+           "// The flat view draws kLayoutLoops instead.",
            "// Points, loops and lineWidth are in 1/8 pixel. The screen draws them anti-aliased.",
-           "struct LayoutPoint { int16_t x, y; };",
+           "// z: height above the floor in 1/8 pixel. The 3D view uses it.",
+           "struct LayoutPoint { int16_t x, y, z; };",
            "struct LayoutLine { uint16_t first; uint16_t count; uint8_t kind; };",
            "struct LayoutLoop { int16_t x, y, r; };",
            "// name and parts: German, English, Korean, the order of Lang in lib/core/model.h.",
            "struct LayoutInfo {", "  const char* name[3];", "  uint16_t widthCm, depthCm;", "  uint32_t lapMm[2];  // second is 0 unless the two tracks differ",
-           "  uint16_t lineWidth;", "  uint16_t firstLine, lineCount, firstLoop, loopCount;", "  const char* parts[3];", "};", "",
+           "  uint16_t lineWidth;", "  uint16_t firstLine, lineCount, firstLoop, loopCount;",
+           "  uint16_t firstJoint, floorJoints, bridgeJoints;  // joints on the floor come first", "  const char* parts[3];", "};", "",
            "static const LayoutPoint kLayoutPoints[] = {"]
     for i in range(0, len(pts), 10):
-        out.append("  " + " ".join(f"{{{x},{y}}}," for x, y in pts[i:i + 10]))
+        out.append("  " + " ".join(f"{{{x},{y},{z}}}," for x, y, z in pts[i:i + 10]))
     out += ["};", "", "static const LayoutLine kLayoutLines[] = {"]
     for i in range(0, len(lines), 6):
         out.append("  " + ", ".join(lines[i:i + 6]) + ",")
     out += ["};", "", "static const LayoutLoop kLayoutLoops[] = {", "  " + " ".join(f"{{{x},{y},{r}}}," for x, y, r in loops) + " {0,0,0}", "};", "",
+            "// Four corners of the Control Unit's housing per layout, in the order of kLayouts.",
+            "static const LayoutPoint kLayoutUnits[] = {"] + ["  " + " ".join(f"{{{x},{y},{z}}}," for x, y, z in units[i:i + 4]) for i in range(0, len(units), 4)] + ["};", "",
+            "// Two points per joint between pieces: the ends of a stroke across the track.",
+            "static const LayoutPoint kLayoutJoints[] = {"] + ["  " + " ".join(f"{{{a[0]},{a[1]},{a[2]}}},{{{b[0]},{b[1]},{b[2]}}}," for a, b in joints[i:i + 5]) for i in range(0, len(joints), 5)] + ["};", "",
             "static const LayoutInfo kLayouts[] = {"] + infos + ["};", f"#define LAYOUT_COUNT {len(infos)}", ""]
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(out))
@@ -637,8 +723,11 @@ double lane change, yellow = single lane change, violet = junction, blue =
 curve 2, green = banked curve 2, pink = curve 3, turquoise = cross switch, grey = a 90 degree bend made of two curve
 1/45 pieces or a single curve 1/45, black = standard pieces. White marks show the piece joints.
 
-Every layout has at least a 1/3 straight before and after the start piece.
-A curve does not fit there, because the Control Unit housing is in the way.
+Before the start piece lies a 1/3 straight and at least one more straight.
+The housing of the Control Unit is longer than the start piece, and this
+keeps it 114 mm or more away from the bend before the start. A straight or
+a lane change follows the start piece. The script stops if any track comes
+closer than about 3 cm to the housing.
 
 The four-lane layouts use two start pieces side by side on the one Control
 Unit, which feeds both. Each pair of lanes is its own track. Cars cannot move
@@ -731,11 +820,12 @@ def main():
     os.makedirs(root, exist_ok=True)
     md, items = [], []
     for slug, title, text, tracks, housing in LAYOUTS:
+        tracks = [(clear_start(codes), start, heading, mirror) for codes, start, heading, mirror in tracks]
         rep = check(title, tracks, AREA, housing)
         items.append((title, rep, tracks))
         svg(title, tracks, rep, os.path.join(root, slug + ".svg"))
         laps = " and ".join(f"{l / 1000:.2f} m" for l in sorted(set(round(l) for l in rep["lengths"])))
-        md.append(f"## {title}\n\n{text}\n\n![{title}](tracks/{slug}.svg)\n")
+        md.append(f"## {title}\n\nOn the monitor: \"{LAYOUT_NAMES[title.split(' (needs')[0]]}\".\n\n{text}\n\n![{title}](tracks/{slug}.svg)\n")
         md.append(f"Footprint {rep['size'][0] / 10:.0f} x {rep['size'][1] / 10:.0f} cm. Lap length {laps}. Longest straight {rep['longest'] / 1000:.2f} m.\n")
         md.append("| Piece | Needed | You have |\n|---|---:|---:|")
         for label in OWNED:

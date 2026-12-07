@@ -461,8 +461,12 @@ The Track ideas tile on the home screen opens the eighteen layouts from
 ![Track idea](docs/screens/13_track_idea_en.png)
 
 The arrows at the top right step through the layouts. Below the drawing are
-the footprint and the lap length. Colours: red = start, orange = double lane
-change, yellow = single lane change, blue = curve 2, green = banked curve 2.
+the footprint and the lap length. The box marked "Start" is the Control Unit beside its start piece.
+A legend beside the buttons names the colours the layout uses.
+Colours: white = start, red = lane change
+(double, single and cross switch), blue = curve 2, green = banked curve 2.
+A 1/3 straight is a darker grey and a curve 1/45 a lighter grey than the
+other pieces.
 
 ![Bridge](docs/screens/14_track_idea_bridge_en.png)
 ![Looping](docs/screens/15_track_idea_looping_en.png)
@@ -470,11 +474,22 @@ change, yellow = single lane change, blue = curve 2, green = banked curve 2.
 A raised section on supports has an orange edge and is drawn over the track
 below it. A pink ring marks a looping.
 
+![3D view](docs/screens/23_track_idea_3d_en.png)
+
+A black stroke marks every joint between two pieces, and a fine line runs
+between the two lanes, so the pieces can be counted off the drawing.
+
+The 3D button under the drawing shows the layout from above at an angle.
+Bridges rise on supports with a ramp of about 1 m at both ends, spread over
+several pieces, and a looping stands
+upright as a band in driving direction, with exit and entry side by side. The button next to it turns the view by 30 degrees.
+
 ![Parts](docs/screens/16_track_idea_parts_en.png)
 
-The list button swaps the drawing for the parts list. Layout names and parts
-follow the language of the board. `docs/tracks.md` is in English and lists
-the pieces to buy for each layout.
+The list button swaps the drawing for the parts list, in the language of the
+board. Every layout has a made-up name such as "Turbotal" or "Brezelkurs",
+the same in every language. `docs/tracks.md` is in English, lists the pieces
+to buy for each layout and names the made-up name beside its own title.
 
 The drawings come from `tools/track_layouts.py`, which writes
 `lib/ui/layout_data.h` together with the page and the SVG files. Run it again
