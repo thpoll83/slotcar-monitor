@@ -994,7 +994,8 @@ bool layoutSolid = false;  // 3D view of the drawing
 int layoutAngle = 20;      // degrees the 3D view is turned
 
 // Colours by LayoutLine kind, see layout_data.h.
-const uint32_t LAYOUT_COLORS[9] = {0x9aa4af, 0xe53935, 0xfb8c00, 0xfdd835, 0x9c6bff, 0x42a5f5, 0x26c6a6, 0xec5fa8, 0x00bcd4};
+// Start piece white, every lane change red.
+const uint32_t LAYOUT_COLORS[9] = {0x9aa4af, 0xf2f4f7, 0xe53935, 0xe53935, 0x9c6bff, 0x42a5f5, 0x26c6a6, 0xec5fa8, 0xe53935};
 
 const uint32_t LAYOUT_BRIDGE_EDGE = 0xff7043;
 
@@ -1035,18 +1036,28 @@ void maskPut(int x, int y, float cover) {
   if (v > m) m = v;
 }
 
-// Marks the pixels of a stroke from a to b with rounded ends.
-void maskSegment(float xa, float ya, float xb, float yb, float half) {
+// Marks the pixels of a stroke from a to b. Its ends are round, or cut off
+// straight where cutA or cutB is set, so that a piece stops at its joint.
+void maskSegment(float xa, float ya, float xb, float yb, float half, bool cutA = false, bool cutB = false) {
   MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
   maskGrow(box, xa, ya, xb, yb, half + 1);
-  float dx = xb - xa, dy = yb - ya, len2 = dx * dx + dy * dy;
+  float dx = xb - xa, dy = yb - ya, len2 = dx * dx + dy * dy, len = sqrtf(len2);
   for (int y = box.y0; y <= box.y1; y++) {
     for (int x = box.x0; x <= box.x1; x++) {
       float px = x + 0.5f - xa, py = y + 0.5f - ya;
-      float t = len2 > 0 ? (px * dx + py * dy) / len2 : 0;
-      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      float raw = len2 > 0 ? (px * dx + py * dy) / len2 : 0;
+      float t = raw < 0 ? 0 : raw > 1 ? 1 : raw;
       float ex = px - t * dx, ey = py - t * dy;
-      maskPut(x, y, half + 0.5f - sqrtf(ex * ex + ey * ey));
+      float cover = half + 0.5f - sqrtf(ex * ex + ey * ey);
+      if (cutA && raw < 0.5f) {
+        float inside = 0.5f + raw * len;  // pixels past the cut count less, down to nothing
+        if (inside < cover) cover = inside;
+      }
+      if (cutB && raw > 0.5f) {
+        float inside = 0.5f + (1 - raw) * len;
+        if (inside < cover) cover = inside;
+      }
+      maskPut(x, y, cover);
     }
   }
 }
@@ -1136,7 +1147,7 @@ void layoutLine(const LayoutLine& ln, float width, uint32_t color, LayoutStroke 
     layoutProject(pt[i].x / 8.0f, pt[i].y / 8.0f, how == STROKE_SHADOW ? 0 : pt[i].z / 8.0f, xb, yb);
     yb += drop;
     if (i) {
-      maskSegment(xa, ya, xb, yb, width / 2);
+      maskSegment(xa, ya, xb, yb, width / 2, i == 1, i == ln.count - 1);
       maskGrow(box, xa, ya, xb, yb, width / 2 + 1);
     }
     xa = xb;
