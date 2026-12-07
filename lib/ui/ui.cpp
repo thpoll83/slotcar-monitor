@@ -1191,11 +1191,29 @@ bool layoutRender(const LayoutInfo& li, bool solid, int angle) {
       layoutLine(ln, w, fixed >= 0 ? uint32_t(fixed) : how == STROKE_SIDE ? layoutDark(layoutColor(ln)) : layoutColor(ln), how);
     }
   };
+  // A fine line between the two lanes and a black stroke at every joint between pieces.
+  const uint32_t laneColor = 0x39424d, jointColor = 0x05070a;
+  auto marks = [&](bool up) {
+    each(up, 1.0f, int(laneColor), STROKE_TOP);
+    MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
+    int first = li.firstJoint + (up ? li.floorJoints : 0), n = up ? li.bridgeJoints : li.floorJoints;
+    for (int i = first; i < first + n; i++) {
+      const LayoutPoint& a = kLayoutJoints[2 * i];
+      const LayoutPoint& b = kLayoutJoints[2 * i + 1];
+      float xa, ya, xb, yb;
+      layoutProject(a.x / 8.0f, a.y / 8.0f, a.z / 255.0f, xa, ya);
+      layoutProject(b.x / 8.0f, b.y / 8.0f, b.z / 255.0f, xb, yb);
+      maskSegment(xa, ya, xb, yb, 0.7f);
+      maskGrow(box, xa, ya, xb, yb, 2);
+    }
+    maskPaint(box, jointColor);
+  };
   // Track on the floor first. Bridges go on top with a coloured edge so the crossing reads.
   if (solid) {
     each(true, width, 0x0d1116, STROKE_SHADOW);
     each(false, width, -1, STROKE_SIDE);
     each(false, width, -1, STROKE_TOP);
+    marks(false);
     // Supports: a post from the floor to the bridge every eighth point.
     for (int i = 0; i < li.lineCount; i++) {
       const LayoutLine& ln = kLayoutLines[li.firstLine + i];
@@ -1217,10 +1235,12 @@ bool layoutRender(const LayoutInfo& li, bool solid, int angle) {
     each(true, width, -1, STROKE_TOP);
   } else {
     each(false, width, -1, STROKE_TOP);
+    marks(false);
     each(true, width + 8, COL_PANEL, STROKE_TOP);
     each(true, width + 4, LAYOUT_BRIDGE_EDGE, STROKE_TOP);
     each(true, width, -1, STROKE_TOP);
   }
+  marks(true);
   for (int i = 0; i < li.loopCount; i++) {
     const LayoutLoop& lp = kLayoutLoops[li.firstLoop + i];
     float cx, cy, r = lp.r / 8.0f * layoutView.scale, half = width > 8 ? 2.5f : 2.0f;
