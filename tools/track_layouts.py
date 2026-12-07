@@ -513,7 +513,8 @@ def screen_data(tracks, rep):
         sg = -1 if mirror else 1
         P = lambda x, y: (round(8 * (ox + (x - x0) * scale)), round(8 * (oy + (y1 - sg * y) * scale)))
         segs, _, _ = walk(codes, start, heading)
-        # Height of an elevated section: 0 at both ends, full (255) after a ramp of 4.5 units, about 51 cm.
+        # Height of an elevated section: 0 at both ends, full (255) after a ramp of 9 units, about 1 m.
+        # The pieces are flat and flex a little, so a ramp spreads over three standard straights or more.
         seg_len = lambda kind, d: 0 if kind == "o" else math.hypot(d[2] - d[0], d[3] - d[1]) if kind == "s" else d[6] * d[8]
         spans, pos = [], 0.0
         for c, kind, d in segs:
@@ -527,7 +528,7 @@ def screen_data(tracks, rep):
         def height(at):
             for a, b in spans:
                 if a - 1e-9 <= at <= b + 1e-9:
-                    t = max(0.0, min(1.0, min(at - a, b - at) / min(4.5, (b - a) / 2)))
+                    t = max(0.0, min(1.0, min(at - a, b - at) / min(9.0, (b - a) / 2)))
                     return round(255 * t * t * (3 - 2 * t))
             return 0
         last, pos = None, 0.0
