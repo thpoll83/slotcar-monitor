@@ -579,7 +579,8 @@ def screen_data(tracks, rep):
                 lines.append((k, pts))
                 last = len(lines) - 1
     joints.sort(key=lambda j: j[0][2] > 0)   # floor first, then the ones on bridges
-    return width, lines, loops, joints
+    unit = [(round(8 * (ox + (x - x0) * scale)), round(8 * (oy + (y1 - y) * scale)), 0) for x, y in rep["housing"]]
+    return width, lines, loops, joints, unit
 
 
 # German and Korean texts for the screen of the monitor. docs/tracks.md stays English.
@@ -625,9 +626,10 @@ LAYOUT_NAMES = {
 def write_firmware_header(path, items):
     """items: [(title, rep, tracks)]"""
     cq = lambda t: t.replace("\\", "\\\\").replace('"', '\\"')
-    pts, lines, loops, infos, joints = [], [], [], [], []
+    pts, lines, loops, infos, joints, units = [], [], [], [], [], []
     for title, rep, tracks in items:
-        width, ls, lp, js = screen_data(tracks, rep)
+        width, ls, lp, js, unit = screen_data(tracks, rep)
+        units += unit
         first_joint, up_joints = len(joints), sum(1 for j in js if j[0][2] > 0)
         joints += js
         first_line, first_loop = len(lines), len(loops)
@@ -672,6 +674,8 @@ def write_firmware_header(path, items):
     for i in range(0, len(lines), 6):
         out.append("  " + ", ".join(lines[i:i + 6]) + ",")
     out += ["};", "", "static const LayoutLoop kLayoutLoops[] = {", "  " + " ".join(f"{{{x},{y},{r}}}," for x, y, r in loops) + " {0,0,0}", "};", "",
+            "// Four corners of the Control Unit's housing per layout, in the order of kLayouts.",
+            "static const LayoutPoint kLayoutUnits[] = {"] + ["  " + " ".join(f"{{{x},{y},{z}}}," for x, y, z in units[i:i + 4]) for i in range(0, len(units), 4)] + ["};", "",
             "// Two points per joint between pieces: the ends of a stroke across the track.",
             "static const LayoutPoint kLayoutJoints[] = {"] + ["  " + " ".join(f"{{{a[0]},{a[1]},{a[2]}}},{{{b[0]},{b[1]},{b[2]}}}," for a, b in joints[i:i + 5]) for i in range(0, len(joints), 5)] + ["};", "",
             "static const LayoutInfo kLayouts[] = {"] + infos + ["};", f"#define LAYOUT_COUNT {len(infos)}", ""]

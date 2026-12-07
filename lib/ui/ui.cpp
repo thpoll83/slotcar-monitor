@@ -1094,6 +1094,7 @@ struct LayoutView {
   float ca = 1, sa = 0, scale = 1, ox = 0, oy = 0;
 };
 LayoutView layoutView;
+float layoutUnitX = 0, layoutUnitY = 0;  // middle of the Control Unit in the picture
 
 const float LAYOUT_TILT_Y = 0.55f;  // depth shrinks to this share
 const float LAYOUT_TILT_Z = 0.83f;  // height shows with this share
@@ -1235,6 +1236,46 @@ bool layoutRender(const LayoutInfo& li, bool solid, int angle) {
     }
     maskPaint(box, jointColor);
   };
+  // The Control Unit's housing beside the start piece: a low box in 3D, a plate in the flat view.
+  {
+    const LayoutPoint* u = &kLayoutUnits[4 * (&li - kLayouts)];
+    float tall = solid ? li.lineWidth / 8.0f * 0.5f : 0;
+    layoutUnitX = layoutUnitY = 0;
+    for (int level = 0; level < (solid ? 2 : 1); level++) {
+      float x[4], y[4];
+      MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
+      for (int c = 0; c < 4; c++) {
+        layoutProject(u[c].x / 8.0f, u[c].y / 8.0f, 0, x[c], y[c]);
+        if (level == 0 && solid) {
+          // The walls: the floor outline joined with the lifted one.
+          float tx, ty;
+          layoutProject(u[c].x / 8.0f, u[c].y / 8.0f, tall, tx, ty);
+          maskSegment(x[c], y[c], tx, ty, 1.5f);
+          maskGrow(box, x[c], y[c], tx, ty, 3);
+        } else if (solid) {
+          layoutProject(u[c].x / 8.0f, u[c].y / 8.0f, tall, x[c], y[c]);
+        }
+      }
+      for (int c = 0; c < 4; c++) maskGrow(box, x[c], y[c], x[(c + 1) & 3], y[(c + 1) & 3], 2);
+      maskQuad(box, x[0], y[0], x[1], y[1], x[2], y[2], x[3], y[3]);
+      if (level == 0 && solid) {
+        for (int c = 0; c < 4; c++) {
+          float tx[2], ty[2];
+          layoutProject(u[c].x / 8.0f, u[c].y / 8.0f, tall, tx[0], ty[0]);
+          layoutProject(u[(c + 1) & 3].x / 8.0f, u[(c + 1) & 3].y / 8.0f, tall, tx[1], ty[1]);
+          maskQuad(box, x[c], y[c], x[(c + 1) & 3], y[(c + 1) & 3], tx[1], ty[1], tx[0], ty[0]);
+          maskGrow(box, tx[0], ty[0], tx[1], ty[1], 2);
+        }
+        maskPaint(box, 0x2c343d);
+      } else {
+        maskPaint(box, 0x4a5561);
+        for (int c = 0; c < 4; c++) maskSegment(x[c], y[c], x[(c + 1) & 3], y[(c + 1) & 3], 0.6f);
+        maskPaint(box, 0x8a96a3);
+        layoutUnitX = (x[0] + x[1] + x[2] + x[3]) / 4;
+        layoutUnitY = (y[0] + y[1] + y[2] + y[3]) / 4;
+      }
+    }
+  }
   // Track on the floor first. Bridges go on top with a coloured edge so the crossing reads.
   if (solid) {
     each(true, width, 0x0d1116, STROKE_SHADOW);
@@ -1347,6 +1388,9 @@ void layoutDraw(lv_obj_t* scr, const LayoutInfo& li) {
   lv_obj_t* img = lv_img_create(view);
   lv_img_set_src(img, &layoutImage);
   lv_obj_set_pos(img, 0, 0);
+  lv_obj_t* cu = label(view, "CU", &font_ui_14, COL_TEXT, 0, 0);
+  lv_obj_update_layout(cu);
+  lv_obj_set_pos(cu, int(layoutUnitX) - lv_obj_get_width(cu) / 2, int(layoutUnitY) - lv_obj_get_height(cu) / 2);
 }
 
 void layoutStep(lv_event_t* e) {
