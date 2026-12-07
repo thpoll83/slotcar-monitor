@@ -263,13 +263,16 @@ def check(name, tracks, area_mm, housing):
                         sys.exit(f"{name}: tracks {a} and {b} overlap near ({x:.1f}, {y:.1f})")
     # nothing may lie on the Control Unit housing
     hp = housing_rect(tracks, housing)
-    hx0, hx1 = min(p[0] for p in hp) - 0.49, max(p[0] for p in hp) + 0.49
-    hy0, hy1 = min(p[1] for p in hp) - 0.49, max(p[1] for p in hp) + 0.49
-    hmx, hmy = sum(p[0] for p in hp) / 4, sum(p[1] for p in hp) / 4
+    # Every point of a centre line must stay half a track width (0.49 u) off the housing's rectangle.
+    # The start straight runs along one edge at 0.5 u, so it passes.
+    (ax, ay), (bx, by), (cx_, cy_) = hp[0], hp[1], hp[2]
+    e1, e2 = math.hypot(bx - ax, by - ay), math.hypot(cx_ - bx, cy_ - by)
     for t in all_pts:
         for (x, y) in t:
-            # the start straight itself touches the housing edge, so only count points beyond it
-            if hx0 < x < hx1 and hy0 < y < hy1 and math.hypot(x - hmx, y - hmy) < HOUSING_DEPTH / 2 + 0.6:
+            u = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / e1
+            v = ((x - bx) * (cx_ - bx) + (y - by) * (cy_ - by)) / e2
+            du, dv = max(-u, 0, u - e1), max(-v, 0, v - e2)
+            if math.hypot(du, dv) < 0.49:
                 sys.exit(f"{name}: track runs over the Control Unit housing near ({x:.1f}, {y:.1f})")
     xs = [p[0] for t in all_pts for p in t] + [p[0] for p in hp]
     ys = [p[1] for t in all_pts for p in t] + [p[1] for p in hp]

@@ -1314,7 +1314,9 @@ bool layoutRender(const LayoutInfo& li, bool solid, int angle) {
     maskPaint(box, jointColor);
   };
   // The Control Unit's housing beside the start piece: a low box in 3D, a plate in the flat view.
-  {
+  // It comes after the track on the floor, because its lid hides what lies behind it, and before
+  // the bridges, which pass over it.
+  auto unit = [&]() {
     const LayoutPoint* u = &kLayoutUnits[4 * (&li - kLayouts)];
     float tall = solid ? li.lineWidth / 8.0f * 0.5f : 0;
     for (int level = 0; level < (solid ? 2 : 1); level++) {
@@ -1350,13 +1352,14 @@ bool layoutRender(const LayoutInfo& li, bool solid, int angle) {
         layoutWrite("Start", u, tall, 0xf2f4f7);
       }
     }
-  }
+  };
   // Track on the floor first. Bridges go on top with a coloured edge so the crossing reads.
   if (solid) {
     each(true, width, 0x0d1116, STROKE_SHADOW);
     each(false, width, -1, STROKE_SIDE);
     each(false, width, -1, STROKE_TOP);
     marks(false);
+    unit();
     // Supports: a post from the floor to the bridge every eighth point.
     for (int i = 0; i < li.lineCount; i++) {
       const LayoutLine& ln = kLayoutLines[li.firstLine + i];
@@ -1379,6 +1382,7 @@ bool layoutRender(const LayoutInfo& li, bool solid, int angle) {
   } else {
     each(false, width, -1, STROKE_TOP);
     marks(false);
+    unit();
     each(true, width + 8, COL_PANEL, STROKE_TOP);
     each(true, width + 4, LAYOUT_BRIDGE_EDGE, STROKE_TOP);
     each(true, width, -1, STROKE_TOP);
