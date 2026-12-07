@@ -465,6 +465,8 @@ the footprint and the lap length. The box marked "Start" is the Control Unit bes
 A legend beside the buttons names the colours the layout uses.
 Colours: white = start, red = lane change
 (double, single and cross switch), blue = curve 2, green = banked curve 2.
+A 1/3 straight is a darker grey and a curve 1/45 a lighter grey than the
+other pieces.
 
 ![Bridge](docs/screens/14_track_idea_bridge_en.png)
 ![Looping](docs/screens/15_track_idea_looping_en.png)

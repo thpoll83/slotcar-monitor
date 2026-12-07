@@ -67,6 +67,8 @@
   X(LAYOUTS, "Bahnideen", "Track ideas", "트랙 아이디어") \
   X(LAYOUT_LAP, "Runde", "Lap", "랩") \
   X(LEGEND_SWITCH, "Weiche", "Lane change", "차선 변경") \
+  X(LEGEND_THIRD, "1/3-Gerade", "1/3 straight", "1/3 직선") \
+  X(LEGEND_CURVE45, "Kurve 1/45", "Curve 1/45", "커브 1/45") \
   X(LEGEND_JUNCTION, "Kreuzung", "Junction", "교차로") \
   X(LEGEND_CURVE2, "Kurve 2", "Curve 2", "커브 2") \
   X(LEGEND_BANKED, "Steilkurve", "Banked", "뱅크 커브") \

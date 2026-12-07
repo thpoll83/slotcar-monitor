@@ -994,8 +994,9 @@ bool layoutSolid = false;  // 3D view of the drawing
 int layoutAngle = 20;      // degrees the 3D view is turned
 
 // Colours by LayoutLine kind, see layout_data.h.
-// Start piece white, every lane change red.
-const uint32_t LAYOUT_COLORS[9] = {0x9aa4af, 0xf2f4f7, 0xe53935, 0xe53935, 0x9c6bff, 0x42a5f5, 0x26c6a6, 0xec5fa8, 0xe53935};
+// Start piece white, every lane change red, 1/3 straight darker and curve 1/45 lighter than the road.
+const uint32_t LAYOUT_COLORS[11] = {0x9aa4af, 0xf2f4f7, 0xe53935, 0xe53935, 0x9c6bff, 0x42a5f5,
+                                    0x26c6a6, 0xec5fa8, 0xe53935, 0x6d7782, 0xc3cad2};
 
 const uint32_t LAYOUT_BRIDGE_EDGE = 0xff7043;
 
@@ -1279,7 +1280,7 @@ uint32_t layoutDark(uint32_t color) {
 }
 
 uint32_t layoutColor(const LayoutLine& ln) {
-  return LAYOUT_COLORS[(ln.kind & 0x0f) <= 8 ? (ln.kind & 0x0f) : 0];
+  return LAYOUT_COLORS[(ln.kind & 0x0f) <= 10 ? (ln.kind & 0x0f) : 0];
 }
 
 // Sets the 3D view so that the turned layout fills the picture.
@@ -1571,14 +1572,16 @@ void uiShowLayouts() {
   lv_label_set_text(lap, buf);
   if (!layoutShowParts) {
     // Legend for the colours this layout uses, in the corner beside the buttons.
-    bool used[9] = {false};
+    bool used[11] = {false};
     for (int i = 0; i < li.lineCount; i++) {
       uint8_t kind = kLayoutLines[li.firstLine + i].kind;
-      if (!(kind & 0x40) && (kind & 0x0f) <= 8) used[kind & 0x0f] = true;
+      if (!(kind & 0x40) && (kind & 0x0f) <= 10) used[kind & 0x0f] = true;
     }
     struct Entry { bool show; uint32_t color; StrId text; };
     const Entry entries[] = {
         {used[2] || used[3] || used[8], LAYOUT_COLORS[2], S_LEGEND_SWITCH},
+        {used[9], LAYOUT_COLORS[9], S_LEGEND_THIRD},
+        {used[10], LAYOUT_COLORS[10], S_LEGEND_CURVE45},
         {used[4], LAYOUT_COLORS[4], S_LEGEND_JUNCTION},
         {used[5], LAYOUT_COLORS[5], S_LEGEND_CURVE2},
         {used[6], LAYOUT_COLORS[6], S_LEGEND_BANKED},
@@ -1592,7 +1595,7 @@ void uiShowLayouts() {
     lv_obj_set_size(legend, W - 8 - left, BTN_H);
     lv_obj_set_flex_flow(legend, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(legend, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(legend, 10, 0);
+    lv_obj_set_style_pad_column(legend, 8, 0);
     lv_obj_set_style_pad_row(legend, 2, 0);
     lv_obj_clear_flag(legend, LV_OBJ_FLAG_SCROLLABLE);
     for (const Entry& e : entries) {
