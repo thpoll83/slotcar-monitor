@@ -462,6 +462,7 @@ The Track ideas tile on the home screen opens the eighteen layouts from
 
 The arrows at the top right step through the layouts. Below the drawing are
 the footprint and the lap length. The box marked "Start" is the Control Unit beside its start piece.
+A legend beside the buttons names the colours the layout uses.
 Colours: white = start, red = lane change
 (double, single and cross switch), blue = curve 2, green = banked curve 2.
 

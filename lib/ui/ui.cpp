@@ -1523,6 +1523,50 @@ void uiShowLayouts() {
   lv_obj_t* lap = cell(scr, &font_ui_24, COL_BEST, W - 12 - 250, y, 250, LV_TEXT_ALIGN_RIGHT);
   lv_label_set_text(lap, buf);
   if (!layoutShowParts) {
+    // Legend for the colours this layout uses, in the corner beside the buttons.
+    bool used[9] = {false};
+    for (int i = 0; i < li.lineCount; i++) {
+      uint8_t kind = kLayoutLines[li.firstLine + i].kind;
+      if (!(kind & 0x40) && (kind & 0x0f) <= 8) used[kind & 0x0f] = true;
+    }
+    struct Entry { bool show; uint32_t color; StrId text; };
+    const Entry entries[] = {
+        {used[2] || used[3] || used[8], LAYOUT_COLORS[2], S_LEGEND_SWITCH},
+        {used[4], LAYOUT_COLORS[4], S_LEGEND_JUNCTION},
+        {used[5], LAYOUT_COLORS[5], S_LEGEND_CURVE2},
+        {used[6], LAYOUT_COLORS[6], S_LEGEND_BANKED},
+        {used[7], LAYOUT_COLORS[7], S_LEGEND_CURVE3},
+        {li.loopCount > 0, LAYOUT_COLORS[7], S_LEGEND_LOOP},
+    };
+    int left = layoutSolid ? 156 : 82;
+    lv_obj_t* legend = lv_obj_create(scr);
+    lv_obj_remove_style_all(legend);
+    lv_obj_set_pos(legend, left, H - BTN_H - 2);
+    lv_obj_set_size(legend, W - 8 - left, BTN_H);
+    lv_obj_set_flex_flow(legend, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(legend, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(legend, 10, 0);
+    lv_obj_set_style_pad_row(legend, 2, 0);
+    lv_obj_clear_flag(legend, LV_OBJ_FLAG_SCROLLABLE);
+    for (const Entry& e : entries) {
+      if (!e.show) continue;
+      lv_obj_t* item = lv_obj_create(legend);
+      lv_obj_remove_style_all(item);
+      lv_obj_set_size(item, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+      lv_obj_set_flex_flow(item, LV_FLEX_FLOW_ROW);
+      lv_obj_set_flex_align(item, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+      lv_obj_set_style_pad_column(item, 4, 0);
+      lv_obj_t* dot = lv_obj_create(item);
+      lv_obj_remove_style_all(dot);
+      lv_obj_set_size(dot, 14, 8);
+      lv_obj_set_style_radius(dot, 2, 0);
+      lv_obj_set_style_bg_color(dot, C(e.color), 0);
+      lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+      lv_obj_t* name = lv_label_create(item);
+      lv_label_set_text(name, T(e.text));
+      lv_obj_set_style_text_font(name, &font_ui_14, 0);
+      lv_obj_set_style_text_color(name, C(COL_DIM), 0);
+    }
     button(scr, layoutSolid ? "2D" : "3D", 6, H - BTN_H - 2, 68, BTN_H,
            [](lv_event_t*) {
              layoutSolid = !layoutSolid;

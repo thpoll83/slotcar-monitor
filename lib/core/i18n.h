@@ -66,6 +66,12 @@
   X(BEST_LAP, "Schnellste Runde", "Fastest lap", "가장 빠른 랩")                                                 \
   X(LAYOUTS, "Bahnideen", "Track ideas", "트랙 아이디어") \
   X(LAYOUT_LAP, "Runde", "Lap", "랩") \
+  X(LEGEND_SWITCH, "Weiche", "Lane change", "차선 변경") \
+  X(LEGEND_JUNCTION, "Kreuzung", "Junction", "교차로") \
+  X(LEGEND_CURVE2, "Kurve 2", "Curve 2", "커브 2") \
+  X(LEGEND_BANKED, "Steilkurve", "Banked", "뱅크 커브") \
+  X(LEGEND_CURVE3, "Kurve 3", "Curve 3", "커브 3") \
+  X(LEGEND_LOOP, "Looping", "Looping", "루프") \
   X(SYSTEM, "System", "System", "시스템") \
   X(ABOUT, "Info", "About", "정보") \
   X(DISPLAY_TEST, "Displaytest", "Display test", "화면 테스트") \
