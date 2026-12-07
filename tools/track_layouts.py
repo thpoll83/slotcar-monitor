@@ -624,25 +624,27 @@ PIECE_NAMES = {
     "Support pairs": ("Stützenpaare", "지지대 쌍"),
     "Single-lane straight, 342 mm": ("Einspurige Gerade, 342 mm", "1차선 직선, 342 mm"),
 }
+# Made-up names for the screen of the monitor, the same in every language. docs/tracks.md keeps the
+# descriptive titles and names these beside them.
 LAYOUT_NAMES = {
-    "Twin speedway": ("Doppel-Speedway", "트윈 스피드웨이"),
-    "Twin grand prix": ("Doppel-Grand-Prix", "트윈 그랑프리"),
-    "Twin figure eight": ("Doppel-Acht", "트윈 8자"),
-    "Four-lane oval": ("Vierspur-Oval", "4차선 오벌"),
-    "Long two-lane track": ("Lange Zweispurbahn", "긴 2차선 트랙"),
-    "Big figure eight": ("Große Acht", "큰 8자"),
-    "Twin hexagon": ("Doppel-Sechseck", "트윈 육각형"),
-    "Twin wide oval": ("Breites Doppeloval", "넓은 트윈 오벌"),
-    "Wide four-lane oval": ("Breites Vierspur-Oval", "넓은 4차선 오벌"),
-    "Twin round figure eight": ("Runde Doppel-Acht", "둥근 트윈 8자"),
-    "Twin bridge eight": ("Doppel-Brückenacht", "트윈 다리 8자"),
-    "Twin flyover": ("Doppel-Überführung", "트윈 고가도로"),
-    "Big bridge eight": ("Große Brückenacht", "큰 다리 8자"),
-    "Twin looping speedway": ("Doppel-Looping-Speedway", "트윈 루프 스피드웨이"),
-    "Long looping track": ("Lange Loopingbahn", "긴 루프 트랙"),
-    "Linked speedway": ("Verbundener Speedway", "연결 스피드웨이"),
-    "Linked grand prix and speedway": ("Grand Prix + Speedway", "그랑프리 + 스피드웨이"),
-    "Linked eight and hexagon": ("Acht + Sechseck", "8자 + 육각형"),
+    "Twin speedway": "Turbotal",
+    "Twin grand prix": "Kiesbett-Ring",
+    "Twin figure eight": "Brezelkurs",
+    "Four-lane oval": "Nudeltopf",
+    "Long two-lane track": "Schlangengrube",
+    "Big figure eight": "Achterbahn",
+    "Twin hexagon": "Wabenring",
+    "Twin wide oval": "Breitmaul",
+    "Wide four-lane oval": "Stadionrund",
+    "Twin round figure eight": "Doppelknoten",
+    "Twin bridge eight": "Brückenschlag",
+    "Twin flyover": "Überflieger",
+    "Big bridge eight": "Hochbahn",
+    "Twin looping speedway": "Loopingfieber",
+    "Long looping track": "Magenheber",
+    "Linked speedway": "Wechselstrom",
+    "Linked grand prix and speedway": "Zwillingskurs",
+    "Linked eight and hexagon": "Wabenacht",
 }
 
 
@@ -669,9 +671,8 @@ def write_firmware_header(path, items):
                     parts[lang].append(f"{n} x {text}")
         laps = sorted(set(round(l / 10) * 10 for l in rep["lengths"]))
         name = title.split(" (needs")[0]
-        de, ko = LAYOUT_NAMES[name]
         cstr = lambda t: '"' + cq(t).replace(chr(10), chr(92) + "n") + '"'
-        names = ", ".join(cstr(t) for t in (de, name, ko))
+        names = ", ".join(cstr(LAYOUT_NAMES[name]) for _ in range(3))
         lists = ",\n    ".join(cstr(chr(10).join(p)) for p in parts)
         infos.append(f'  {{{{{names}}}, {round(rep["size"][0] / 10)}, {round(rep["size"][1] / 10)}, {{{laps[0]}, {laps[-1] if len(laps) > 1 else 0}}}, '
                      f'{width}, {first_line}, {len(ls)}, {first_loop}, {len(lp)}, {first_joint}, {len(js) - up_joints}, {up_joints},\n   {{{lists}}}}},')
@@ -824,7 +825,7 @@ def main():
         items.append((title, rep, tracks))
         svg(title, tracks, rep, os.path.join(root, slug + ".svg"))
         laps = " and ".join(f"{l / 1000:.2f} m" for l in sorted(set(round(l) for l in rep["lengths"])))
-        md.append(f"## {title}\n\n{text}\n\n![{title}](tracks/{slug}.svg)\n")
+        md.append(f"## {title}\n\nOn the monitor: \"{LAYOUT_NAMES[title.split(' (needs')[0]]}\".\n\n{text}\n\n![{title}](tracks/{slug}.svg)\n")
         md.append(f"Footprint {rep['size'][0] / 10:.0f} x {rep['size'][1] / 10:.0f} cm. Lap length {laps}. Longest straight {rep['longest'] / 1000:.2f} m.\n")
         md.append("| Piece | Needed | You have |\n|---|---:|---:|")
         for label in OWNED:

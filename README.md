@@ -486,9 +486,10 @@ upright as a band in driving direction, with exit and entry side by side. The bu
 
 ![Parts](docs/screens/16_track_idea_parts_en.png)
 
-The list button swaps the drawing for the parts list. Layout names and parts
-follow the language of the board. `docs/tracks.md` is in English and lists
-the pieces to buy for each layout.
+The list button swaps the drawing for the parts list, in the language of the
+board. Every layout has a made-up name such as "Turbotal" or "Brezelkurs",
+the same in every language. `docs/tracks.md` is in English, lists the pieces
+to buy for each layout and names the made-up name beside its own title.
 
 The drawings come from `tools/track_layouts.py`, which writes
 `lib/ui/layout_data.h` together with the page and the SVG files. Run it again
