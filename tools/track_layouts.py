@@ -496,12 +496,13 @@ LAYOUTS.append(("18-linked-eight-and-hexagon", "Linked eight and hexagon",
 # The monitor shows the layouts on its own screen. This writes them as line
 # strips in screen pixels, so the firmware only has to draw lines.
 VIEW_W, VIEW_H = 468, 186
+BRIDGE_LIFT = 2.6   # height of a bridge in the 3D view, in track widths
 KIND = {"T": 1, "D": 2, "Q": 8, "WL": 3, "WR": 3, "X": 4, "Xc": 4, "L2": 5, "R2": 5, "l2": 5, "r2": 5,
         "B2L": 6, "B2R": 6, "bl": 6, "br": 6, "L3": 7, "R3": 7, "l3": 7, "r3": 7}
 
 
 def screen_data(tracks, rep):
-    """Returns (line width, [(kind, [(x, y)])], [(x, y, r)] for loopings) in 1/8 pixel of the drawing area. Every point carries its height, 0 to 255."""
+    """Returns (line width, [(kind, [(x, y)])], [(x, y, r)] for loopings) in 1/8 pixel of the drawing area. Every point carries its height in the same unit."""
     x0, y0, x1, y1 = rep["box"]
     scale = min(VIEW_W / (x1 - x0 + 1.2), VIEW_H / (y1 - y0 + 1.2))
     ox = (VIEW_W - (x1 - x0) * scale) / 2
@@ -513,7 +514,7 @@ def screen_data(tracks, rep):
         sg = -1 if mirror else 1
         P = lambda x, y: (round(8 * (ox + (x - x0) * scale)), round(8 * (oy + (y1 - sg * y) * scale)))
         segs, _, _ = walk(codes, start, heading)
-        # Height of an elevated section: 0 at both ends, full (255) after a ramp of 9 units, about 1 m.
+        # Height of an elevated section: 0 at both ends, full (BRIDGE_LIFT track widths) after a ramp of 9 units, about 1 m.
         # The pieces are flat and flex a little, so a ramp spreads over three standard straights or more.
         seg_len = lambda kind, d: 0 if kind == "o" else math.hypot(d[2] - d[0], d[3] - d[1]) if kind == "s" else d[6] * d[8]
         spans, pos = [], 0.0
@@ -529,7 +530,7 @@ def screen_data(tracks, rep):
             for a, b in spans:
                 if a - 1e-9 <= at <= b + 1e-9:
                     t = max(0.0, min(1.0, min(at - a, b - at) / min(9.0, (b - a) / 2)))
-                    return round(255 * t * t * (3 - 2 * t))
+                    return round(BRIDGE_LIFT * width * t * t * (3 - 2 * t))
             return 0
         last, pos = None, 0.0
         for c, kind, d in segs:
@@ -537,6 +538,25 @@ def screen_data(tracks, rep):
             pos += seg_len(kind, d)
             if kind == "o":
                 loops.append(P((d[0] + d[2]) / 2, (d[1] + d[3]) / 2) + (round(8 * 1.25 * scale),))
+                # The same looping for the 3D view: one turn of a standing spiral as a band. Each step
+                # stores the two edges of the band, ordered so that the surface the cars drive on
+                # faces the middle of the looping.
+                lsg = 1 if c == "OL" else -1
+                sx_, sy_ = d[2] - d[0], d[3] - d[1]
+                hx_, hy_ = lsg * sy_, -lsg * sx_
+                def spot(i, side):
+                    a_ = 2 * math.pi * i / 48
+                    off = i / 48 + side * 0.43
+                    return P(d[0] + hx_ * 1.25 * math.sin(a_) + sx_ * off, d[1] + hy_ * 1.25 * math.sin(a_) + sy_ * off) \
+                        + (round(8 * scale * 1.25 * (1 - math.cos(a_))),)
+                band = [(spot(i, -1), spot(i, 1)) for i in range(49)]
+                (l0, r0), (l1, _) = band[11], band[12]          # a step near the quarter turn, where the band is steep
+                u, v = [r0[k] - l0[k] for k in range(3)], [l1[k] - l0[k] for k in range(3)]
+                nrm = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+                mid = P(d[0] + sx_ * 0.5, d[1] + sy_ * 0.5) + (round(8 * scale * 1.25),)
+                if sum(nrm[k] * (mid[k] - l0[k]) for k in range(3)) < 0:
+                    band = [(r, l) for l, r in band]
+                lines.append((7 | 0x40, [p for pair in band for p in pair]))
                 last = None
                 continue
             k = KIND.get(c, 0) | (0x80 if isinstance(c, Up) else 0)
@@ -634,9 +654,11 @@ def write_firmware_header(path, items):
            f"#define LAYOUT_VIEW_W {VIEW_W}", f"#define LAYOUT_VIEW_H {VIEW_H}", "",
            "// kind: 0 road, 1 start, 2 double lane change, 3 single lane change, 4 junction, 5 curve 2,",
            "// 6 banked curve 2, 7 curve 3, 8 cross switch. Bit 7 set: the piece lies on a bridge.",
+           "// Bit 6 set: a standing looping for the 3D view only, as pairs of points on the two edges of its band.",
+           "// The flat view draws kLayoutLoops instead.",
            "// Points, loops and lineWidth are in 1/8 pixel. The screen draws them anti-aliased.",
-           "// z: height above the floor, 255 = top of a bridge. The 3D view uses it.",
-           "struct LayoutPoint { int16_t x, y; uint8_t z; };",
+           "// z: height above the floor in 1/8 pixel. The 3D view uses it.",
+           "struct LayoutPoint { int16_t x, y, z; };",
            "struct LayoutLine { uint16_t first; uint16_t count; uint8_t kind; };",
            "struct LayoutLoop { int16_t x, y, r; };",
            "// name and parts: German, English, Korean, the order of Lang in lib/core/model.h.",

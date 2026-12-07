@@ -478,7 +478,7 @@ between the two lanes, so the pieces can be counted off the drawing.
 The 3D button under the drawing shows the layout from above at an angle.
 Bridges rise on supports with a ramp of about 1 m at both ends, spread over
 several pieces, and a looping stands
-upright. The button next to it turns the view by 30 degrees.
+upright as a band in driving direction, with exit and entry side by side. The button next to it turns the view by 30 degrees.
 
 ![Parts](docs/screens/16_track_idea_parts_en.png)
 

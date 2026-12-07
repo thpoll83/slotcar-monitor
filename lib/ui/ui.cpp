@@ -1080,7 +1080,7 @@ void maskPaint(const MaskBox& box, uint32_t color) {
 // around the middle, seen from above at an angle, bridges lifted.
 struct LayoutView {
   bool solid = false;
-  float ca = 1, sa = 0, lift = 0, scale = 1, ox = 0, oy = 0;
+  float ca = 1, sa = 0, scale = 1, ox = 0, oy = 0;
 };
 LayoutView layoutView;
 
@@ -1097,7 +1097,29 @@ void layoutProject(float x, float y, float z, float& sx, float& sy) {
   x -= LAYOUT_VIEW_W / 2.0f;
   y -= LAYOUT_VIEW_H / 2.0f;
   sx = v.ox + (x * v.ca - y * v.sa) * v.scale;
-  sy = v.oy + ((x * v.sa + y * v.ca) * LAYOUT_TILT_Y - z * v.lift * LAYOUT_TILT_Z) * v.scale;
+  sy = v.oy + ((x * v.sa + y * v.ca) * LAYOUT_TILT_Y - z * LAYOUT_TILT_Z) * v.scale;
+}
+
+// Marks the pixels inside a four-sided face. The corners go around the face. Nine probes per pixel.
+void maskQuad(const MaskBox& box, float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3) {
+  const float qx[4] = {x0, x1, x2, x3}, qy[4] = {y0, y1, y2, y3};
+  for (int y = box.y0; y <= box.y1; y++) {
+    for (int x = box.x0; x <= box.x1; x++) {
+      int hits = 0;
+      for (int s = 0; s < 9; s++) {
+        float px = x + (s % 3) / 3.0f + 1 / 6.0f, py = y + (s / 3) / 3.0f + 1 / 6.0f;
+        int pos = 0, neg = 0;
+        for (int e = 0; e < 4; e++) {
+          int f = (e + 1) & 3;
+          float side = (qx[f] - qx[e]) * (py - qy[e]) - (qy[f] - qy[e]) * (px - qx[e]);
+          if (side > 0) pos++;
+          else if (side < 0) neg++;
+        }
+        if (!pos || !neg) hits++;
+      }
+      maskPut(x, y, hits / 9.0f);
+    }
+  }
 }
 
 enum LayoutStroke { STROKE_TOP, STROKE_SIDE, STROKE_SHADOW };
@@ -1111,7 +1133,7 @@ void layoutLine(const LayoutLine& ln, float width, uint32_t color, LayoutStroke 
   float xa = 0, ya = 0;
   for (int i = 0; i < ln.count; i++) {
     float xb, yb;
-    layoutProject(pt[i].x / 8.0f, pt[i].y / 8.0f, how == STROKE_SHADOW ? 0 : pt[i].z / 255.0f, xb, yb);
+    layoutProject(pt[i].x / 8.0f, pt[i].y / 8.0f, how == STROKE_SHADOW ? 0 : pt[i].z / 8.0f, xb, yb);
     yb += drop;
     if (i) {
       maskSegment(xa, ya, xb, yb, width / 2);
@@ -1138,7 +1160,6 @@ void layoutFit(const LayoutInfo& li, int angle, float width) {
   v.solid = true;
   v.ca = cosf(angle * 0.0174533f);
   v.sa = sinf(angle * 0.0174533f);
-  v.lift = width * 2.6f;
   float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
   auto take = [&](float x, float y, float z) {
     float sx, sy;
@@ -1153,13 +1174,8 @@ void layoutFit(const LayoutInfo& li, int angle, float width) {
     for (int k = 0; k < ln.count; k++) {
       const LayoutPoint& p = kLayoutPoints[ln.first + k];
       take(p.x / 8.0f, p.y / 8.0f, 0);
-      take(p.x / 8.0f, p.y / 8.0f, p.z / 255.0f);
+      take(p.x / 8.0f, p.y / 8.0f, p.z / 8.0f);
     }
-  }
-  for (int i = 0; i < li.loopCount; i++) {
-    const LayoutLoop& lp = kLayoutLoops[li.firstLoop + i];
-    take(lp.x / 8.0f, lp.y / 8.0f, 0);
-    take(lp.x / 8.0f, lp.y / 8.0f, 2 * (lp.r / 8.0f) / LAYOUT_TILT_Z / v.lift);
   }
   float margin = width * 1.2f + 4;
   float sx = (LAYOUT_VIEW_W - 2 * margin) / (x1 - x0 + 0.01f), sy = (LAYOUT_VIEW_H - 2 * margin) / (y1 - y0 + 0.01f);
@@ -1187,7 +1203,7 @@ bool layoutRender(const LayoutInfo& li, bool solid, int angle) {
   auto each = [&](bool up, float w, int fixed, LayoutStroke how) {
     for (int i = 0; i < li.lineCount; i++) {
       const LayoutLine& ln = kLayoutLines[li.firstLine + i];
-      if (bool(ln.kind & 0x80) != up) continue;
+      if (ln.kind & 0x40 || bool(ln.kind & 0x80) != up) continue;
       layoutLine(ln, w, fixed >= 0 ? uint32_t(fixed) : how == STROKE_SIDE ? layoutDark(layoutColor(ln)) : layoutColor(ln), how);
     }
   };
@@ -1201,8 +1217,8 @@ bool layoutRender(const LayoutInfo& li, bool solid, int angle) {
       const LayoutPoint& a = kLayoutJoints[2 * i];
       const LayoutPoint& b = kLayoutJoints[2 * i + 1];
       float xa, ya, xb, yb;
-      layoutProject(a.x / 8.0f, a.y / 8.0f, a.z / 255.0f, xa, ya);
-      layoutProject(b.x / 8.0f, b.y / 8.0f, b.z / 255.0f, xb, yb);
+      layoutProject(a.x / 8.0f, a.y / 8.0f, a.z / 8.0f, xa, ya);
+      layoutProject(b.x / 8.0f, b.y / 8.0f, b.z / 8.0f, xb, yb);
       maskSegment(xa, ya, xb, yb, 0.7f);
       maskGrow(box, xa, ya, xb, yb, 2);
     }
@@ -1217,14 +1233,14 @@ bool layoutRender(const LayoutInfo& li, bool solid, int angle) {
     // Supports: a post from the floor to the bridge every eighth point.
     for (int i = 0; i < li.lineCount; i++) {
       const LayoutLine& ln = kLayoutLines[li.firstLine + i];
-      if (!(ln.kind & 0x80)) continue;
+      if (!(ln.kind & 0x80) || ln.kind & 0x40) continue;
       MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
       for (int k = 0; k < ln.count; k += 8) {
         const LayoutPoint& p = kLayoutPoints[ln.first + k];
-        if (p.z < 90) continue;
+        if (p.z < li.lineWidth) continue;  // lower than one track width
         float xa, ya, xb, yb;
         layoutProject(p.x / 8.0f, p.y / 8.0f, 0, xa, ya);
-        layoutProject(p.x / 8.0f, p.y / 8.0f, p.z / 255.0f, xb, yb);
+        layoutProject(p.x / 8.0f, p.y / 8.0f, p.z / 8.0f, xb, yb);
         maskSegment(xa, ya, xb, yb, 1.4f);
         maskGrow(box, xa, ya, xb, yb, 3);
       }
@@ -1241,11 +1257,63 @@ bool layoutRender(const LayoutInfo& li, bool solid, int angle) {
     each(true, width, -1, STROKE_TOP);
   }
   marks(true);
-  for (int i = 0; i < li.loopCount; i++) {
+  if (solid) {
+    // Loopings stand on the track as a band of small faces. The faces are painted from the far
+    // one to the near one. The side the cars drive on is light, the back is dark.
+    static uint16_t order[256];
+    static float depth[256];
+    int n = 0;
+    const LayoutView& v = layoutView;
+    auto towardEye = [&](float x, float y, float z) { return (x * v.sa + y * v.ca) * LAYOUT_TILT_Z + z * LAYOUT_TILT_Y; };
+    for (int i = 0; i < li.lineCount; i++) {
+      const LayoutLine& ln = kLayoutLines[li.firstLine + i];
+      if (!(ln.kind & 0x40)) continue;
+      for (int q = 0; q + 3 < ln.count && n < 256; q += 2) {
+        const LayoutPoint* p = &kLayoutPoints[ln.first + q];
+        float d = towardEye(p[0].x + p[3].x, p[0].y + p[3].y, p[0].z + p[3].z);
+        int k = n++;
+        for (; k > 0 && depth[k - 1] > d; k--) {
+          depth[k] = depth[k - 1];
+          order[k] = order[k - 1];
+        }
+        depth[k] = d;
+        order[k] = uint16_t(ln.first + q);
+      }
+    }
+    for (int k = 0; k < n; k++) {
+      const LayoutPoint* p = &kLayoutPoints[order[k]];  // left, right, next left, next right
+      float ux = p[1].x - p[0].x, uy = p[1].y - p[0].y, uz = p[1].z - p[0].z;
+      float wx = p[2].x - p[0].x, wy = p[2].y - p[0].y, wz = p[2].z - p[0].z;
+      bool front = towardEye(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) > 0;
+      float x[4], y[4];
+      for (int c = 0; c < 4; c++) layoutProject(p[c].x / 8.0f, p[c].y / 8.0f, p[c].z / 8.0f, x[c], y[c]);
+      // Each face reaches a little into the next one, so no gap shows between them.
+      for (int c = 0; c < 2; c++) {
+        float dx = x[c + 2] - x[c], dy = y[c + 2] - y[c], len = sqrtf(dx * dx + dy * dy);
+        if (len > 0.01f) {
+          x[c + 2] += dx / len * 0.7f;
+          y[c + 2] += dy / len * 0.7f;
+        }
+      }
+      MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
+      maskGrow(box, x[0], y[0], x[3], y[3], 2);
+      maskGrow(box, x[1], y[1], x[2], y[2], 2);
+      maskQuad(box, x[0], y[0], x[1], y[1], x[3], y[3], x[2], y[2]);
+      maskPaint(box, front ? LAYOUT_COLORS[7] : 0xa3447a);
+      // Rims and the line between the lanes.
+      maskSegment(x[0], y[0], x[2], y[2], 0.6f);
+      maskSegment(x[1], y[1], x[3], y[3], 0.6f);
+      maskPaint(box, front ? 0x7a2f58 : 0x5e2446);
+      if (front) {
+        maskSegment((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (x[2] + x[3]) / 2, (y[2] + y[3]) / 2, 0.5f);
+        maskPaint(box, 0x7a2f58);
+      }
+    }
+  }
+  for (int i = 0; i < li.loopCount && !solid; i++) {
     const LayoutLoop& lp = kLayoutLoops[li.firstLoop + i];
     float cx, cy, r = lp.r / 8.0f * layoutView.scale, half = width > 8 ? 2.5f : 2.0f;
     layoutProject(lp.x / 8.0f, lp.y / 8.0f, 0, cx, cy);
-    if (solid) cy -= r;  // the looping stands on the track
     MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
     maskRing(cx, cy, r, half);
     maskGrow(box, cx - r, cy - r, cx + r, cy + r, half + 1);
