@@ -1094,7 +1094,6 @@ struct LayoutView {
   float ca = 1, sa = 0, scale = 1, ox = 0, oy = 0;
 };
 LayoutView layoutView;
-float layoutUnitX = 0, layoutUnitY = 0;  // middle of the Control Unit in the picture
 
 const float LAYOUT_TILT_Y = 0.55f;  // depth shrinks to this share
 const float LAYOUT_TILT_Z = 0.83f;  // height shows with this share
@@ -1132,6 +1131,84 @@ void maskQuad(const MaskBox& box, float x0, float y0, float x1, float y1, float 
       maskPut(x, y, hits / 9.0f);
     }
   }
+}
+
+// Writes a word onto a flat face of the picture, lying on the face like paint. u: the four corners
+// of the face in layout pixels, z: its height. The word runs along the longer side.
+void layoutWrite(const char* word, const LayoutPoint* u, float z, uint32_t color) {
+  const lv_font_t* font = &font_ui_18;
+  enum { TW = 96, TH = 24 };
+  static uint8_t ink[TW * TH];
+  memset(ink, 0, sizeof ink);
+  int pen = 0, top = TH, bottom = 0;
+  for (const char* c = word; *c; c++) {
+    lv_font_glyph_dsc_t g;
+    if (!lv_font_get_glyph_dsc(font, &g, uint8_t(*c), uint8_t(c[1]))) continue;
+    const uint8_t* bits = lv_font_get_glyph_bitmap(font, uint8_t(*c));
+    int gy = font->line_height - font->base_line - g.box_h - g.ofs_y;
+    for (int y = 0; bits && g.bpp == 4 && y < g.box_h; y++) {
+      for (int x = 0; x < g.box_w; x++) {
+        int n = y * g.box_w + x, tx = pen + g.ofs_x + x, ty = gy + y;
+        uint8_t a = (n & 1) ? bits[n / 2] & 0x0f : bits[n / 2] >> 4;
+        if (!a || tx < 0 || tx >= TW || ty < 0 || ty >= TH) continue;
+        ink[ty * TW + tx] = uint8_t(a * 17);
+        if (ty < top) top = ty;
+        if (ty > bottom) bottom = ty;
+      }
+    }
+    pen += g.adv_w;
+  }
+  if (pen <= 0 || bottom < top) return;
+  float wordW = pen, wordH = bottom - top + 1;
+
+  // Along the longer side, turned so that the word reads from left to right in the picture.
+  float ax = (u[1].x - u[0].x) / 8.0f, ay = (u[1].y - u[0].y) / 8.0f;
+  float bx = (u[2].x - u[1].x) / 8.0f, by = (u[2].y - u[1].y) / 8.0f;
+  float longSide = sqrtf(ax * ax + ay * ay), shortSide = sqrtf(bx * bx + by * by);
+  if (shortSide > longSide) {
+    float t = ax; ax = bx; bx = t;
+    t = ay; ay = by; by = t;
+    t = longSide; longSide = shortSide; shortSide = t;
+  }
+  if (longSide < 1) return;
+  ax /= longSide;
+  ay /= longSide;
+  const LayoutView& v = layoutView;
+  if ((v.solid ? ax * v.ca - ay * v.sa : ax) < 0) {
+    ax = -ax;
+    ay = -ay;
+  }
+  float mx = (u[0].x + u[1].x + u[2].x + u[3].x) / 32.0f, my = (u[0].y + u[1].y + u[2].y + u[3].y) / 32.0f;
+  float size = longSide * 0.8f / wordW;  // layout pixels per pixel of the word
+  if (shortSide * 0.7f / wordH < size) size = shortSide * 0.7f / wordH;
+
+  MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
+  for (int c = 0; c < 4; c++) {
+    float sx, sy;
+    layoutProject(u[c].x / 8.0f, u[c].y / 8.0f, z, sx, sy);
+    maskGrow(box, sx, sy, sx, sy, 1);
+  }
+  for (int y = box.y0; y <= box.y1; y++) {
+    for (int x = box.x0; x <= box.x1; x++) {
+      // Back from the picture to the face, then to the word.
+      float lx = x + 0.5f, ly = y + 0.5f;
+      if (v.solid) {
+        float px = (lx - v.ox) / v.scale, py = ((ly - v.oy) / v.scale + z * LAYOUT_TILT_Z) / LAYOUT_TILT_Y;
+        lx = px * v.ca + py * v.sa + LAYOUT_VIEW_W / 2.0f;
+        ly = -px * v.sa + py * v.ca + LAYOUT_VIEW_H / 2.0f;
+      }
+      float dx = lx - mx, dy = ly - my;
+      float tx = (dx * ax + dy * ay) / size + wordW / 2 - 0.5f;
+      float ty = (-dx * ay + dy * ax) / size + top + wordH / 2 - 0.5f;
+      int ix = int(floorf(tx)), iy = int(floorf(ty));
+      if (ix < -1 || ix >= TW || iy < -1 || iy >= TH) continue;
+      float fx = tx - ix, fy = ty - iy;
+      auto at = [&](int qx, int qy) { return qx < 0 || qx >= TW || qy < 0 || qy >= TH ? 0.0f : float(ink[qy * TW + qx]); };
+      float a = (at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx) * (1 - fy) + (at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx) * fy;
+      maskPut(x, y, a / 255.0f);
+    }
+  }
+  maskPaint(box, color);
 }
 
 enum LayoutStroke { STROKE_TOP, STROKE_SIDE, STROKE_SHADOW };
@@ -1240,7 +1317,6 @@ bool layoutRender(const LayoutInfo& li, bool solid, int angle) {
   {
     const LayoutPoint* u = &kLayoutUnits[4 * (&li - kLayouts)];
     float tall = solid ? li.lineWidth / 8.0f * 0.5f : 0;
-    layoutUnitX = layoutUnitY = 0;
     for (int level = 0; level < (solid ? 2 : 1); level++) {
       float x[4], y[4];
       MaskBox box = {LAYOUT_VIEW_W, LAYOUT_VIEW_H, -1, -1};
@@ -1271,8 +1347,7 @@ bool layoutRender(const LayoutInfo& li, bool solid, int angle) {
         maskPaint(box, 0x4a5561);
         for (int c = 0; c < 4; c++) maskSegment(x[c], y[c], x[(c + 1) & 3], y[(c + 1) & 3], 0.6f);
         maskPaint(box, 0x8a96a3);
-        layoutUnitX = (x[0] + x[1] + x[2] + x[3]) / 4;
-        layoutUnitY = (y[0] + y[1] + y[2] + y[3]) / 4;
+        layoutWrite("Start", u, tall, 0xf2f4f7);
       }
     }
   }
@@ -1388,9 +1463,6 @@ void layoutDraw(lv_obj_t* scr, const LayoutInfo& li) {
   lv_obj_t* img = lv_img_create(view);
   lv_img_set_src(img, &layoutImage);
   lv_obj_set_pos(img, 0, 0);
-  lv_obj_t* cu = label(view, "CU", &font_ui_14, COL_TEXT, 0, 0);
-  lv_obj_update_layout(cu);
-  lv_obj_set_pos(cu, int(layoutUnitX) - lv_obj_get_width(cu) / 2, int(layoutUnitY) - lv_obj_get_height(cu) / 2);
 }
 
 void layoutStep(lv_event_t* e) {

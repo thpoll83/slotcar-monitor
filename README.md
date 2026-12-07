@@ -461,7 +461,7 @@ The Track ideas tile on the home screen opens the eighteen layouts from
 ![Track idea](docs/screens/13_track_idea_en.png)
 
 The arrows at the top right step through the layouts. Below the drawing are
-the footprint and the lap length. The box marked "CU" is the Control Unit beside its start piece.
+the footprint and the lap length. The box marked "Start" is the Control Unit beside its start piece.
 Colours: white = start, red = lane change
 (double, single and cross switch), blue = curve 2, green = banked curve 2.
 
