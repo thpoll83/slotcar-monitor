@@ -4,8 +4,8 @@
 Run: python3 case/make_case.py   (needs manifold3d, numpy, pillow)
 Writes slotcar_case.stl, fit_test.stl and preview.png next to this file.
 
-All device dimensions below are estimates from photos. Measure and correct
-them, print fit_test.stl first, then print the case.
+Outline from the maker's data, thickness and socket estimated from photos.
+Measure the values marked MEASURE, print fit_test.stl first, then print the case.
 """
 import math
 import os
@@ -14,14 +14,17 @@ import struct
 import numpy as np
 from manifold3d import Manifold
 
-# ---- device (measure these) -------------------------------------------------
-DEV_W = 100.0      # width of the front flange
-DEV_H = 67.0       # height of the front flange
-DEV_T = 14.0       # front face to the tips of the corner posts on the back
-BODY_W = 87.0      # width of the raised back body between the posts
+# ---- device ------------------------------------------------------------------
+# Width and height come from the maker's specification (module size 94.5 x 62).
+# BODY_W and the posts come from the maker's panel cutout drawing: cutout
+# 82.94 x 58.36 mm, four posts of 6.1 mm at 84.3 x 52.3 mm.
+DEV_W = 94.5       # width of the front flange
+DEV_H = 62.0       # height of the front flange
+DEV_T = 14.0       # MEASURE: front face to the tips of the corner posts
+BODY_W = 82.94     # width of the back body between the posts
 USB_FROM_TOP = 27.0  # USB-C port, distance from the top edge (only for checks)
 
-# ---- mini-DIN panel socket (measure these) ----------------------------------
+# ---- mini-DIN panel socket (MEASURE) ----------------------------------
 DIN_HOLE = 14.0    # round hole for the socket barrel
 DIN_SCREW = 22.0   # distance between the two screw holes
 DIN_SCREW_D = 3.2  # M3 clearance
@@ -32,7 +35,7 @@ GAP = 0.35         # clearance around the device in the rails
 WALL = 3.0         # side walls
 SKIN = 2.0         # front lip in front of the screen glass
 LIP = 2.5          # how far the lip covers the flange edge
-STRIP_W = 6.0      # back rail width (must stay outside BODY_W)
+STRIP_W = 5.5      # back rail width (must stay outside BODY_W)
 STRIP_T = 3.0
 LEDGE = 3.0        # bottom stop
 FLOOR = 2.4
