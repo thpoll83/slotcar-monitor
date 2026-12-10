@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""Closed desk case for the JC3248W535 display.
+"""Desk housing for the JC3248W535 display.
 
-A box with one long edge cut at 45 degrees. The display drops into a pocket
-in that face from the front, pushed in square to the screen. Sockets sit in
-the rear wall. The bottom is a separate plate.
+A sleeve with the outline of the display. The display sits on its open end
+like a lid, its back body inside. The sleeve runs straight for STRAIGHT mm
+and is then cut at 45 degrees. The cut face is the closed bottom, so the
+screen stands at 45 degrees. The long back wall carries the mini-DIN socket
+and the hole for the USB-C cable.
 
 Run: python3 case/make_case.py   (needs manifold3d, numpy, pillow)
-Writes slotcar_case.stl (top face down, ready to print), base_plate.stl,
-fit_test.stl and preview.png next to this file.
-
-Outline from the maker's data, thickness and socket estimated from photos.
-Measure the values marked MEASURE, print fit_test.stl first, then print the case.
+Writes slotcar_case.stl (open end down, ready to print), fit_test.stl and
+preview.png next to this file.
 """
 import math
 import os
@@ -21,132 +20,112 @@ from manifold3d import Manifold
 
 # ---- device ------------------------------------------------------------------
 # Width and height come from the maker's specification (module size 94.5 x 62).
-# The body and the posts come from the maker's panel cutout drawing: cutout
-# 82.94 x 58.36 mm, four posts of 6.1 mm at 84.3 x 52.3 mm.
+# The body and the posts come from the maker's panel cutout drawing.
 DEV_W = 94.5       # width of the front flange
 DEV_H = 62.0       # height of the front flange
-DEV_T = 14.0       # MEASURE: front face to the tips of the corner posts
 BODY_W = 82.94     # cutout for the back body, long side
 BODY_H = 58.36     # cutout for the back body, short side
 POST_D = 6.1       # corner posts
 POST_X = 84.3      # post spacing, long side
 POST_V = 52.3      # post spacing, short side
-USB_FROM_TOP = 27.0  # USB-C port, distance from the top edge (only for checks)
+CORNER_R = 3.0     # MEASURE: corner radius of the flange
+FLANGE_T = 3.0     # MEASURE: thickness of the flange (only for the preview)
+DEV_T = 14.0       # MEASURE: front glass to the tips of the posts
+USB_FROM_TOP = 27.0  # MEASURE: USB-C port, distance from the top edge
 
 # ---- mini-DIN panel socket ---------------------------------------------------
 # Seller's data: flange 25 x 14 mm, 18 mm deep, mounting holes 19 mm apart.
 DIN_HOLE = 13.0    # MEASURE: hole for the barrel, must stay under the 14 mm flange
-DIN_SCREW = 19.0   # distance between the two screw holes
+DIN_SCREW = 19.0
 DIN_SCREW_D = 3.2  # M3 clearance
 USB_SLOT = (15.0, 9.0)  # hole for the USB-C plug (plug is about 12 x 6.5)
 
-# ---- case -------------------------------------------------------------------
-GAP = 0.3          # clearance around the flange and the body
-FLANGE_T = 3.0     # MEASURE: thickness of the front flange; the pocket is this deep
-SEAT = 2.4         # material behind the flange
-RIM = 3.0          # face above the display
-WALL = 5.0         # side walls; wider than ROUND so the pocket keeps a flat rim
-FLOOR = 2.4
-REAR = 2.4
-Z0 = 22.0          # height of the lower display edge above the table
-DEPTH = 100.0      # front to rear wall
-ROUND = 3.0        # radius of the outer edges
-RIM_H = 4.0        # rim of the base plate that plugs into the box
-RIM_FIT = 0.2      # clearance of that rim
-PORT_Z = 24.0      # height of both rear holes
-PORT_X = 20.0      # socket at -PORT_X, USB hole at +PORT_X
-FRONT_CUT = 10.0   # where the vertical front wall starts; it is about this high
+# ---- housing -----------------------------------------------------------------
+GAP = 0.3          # clearance around the body and the posts
+STRAIGHT = 20.0    # straight length at the lower display edge before the cut
+FLOOR = 2.4        # bottom, measured square to the table
+BACK = 3.0         # back wall behind the display body, carries the socket
+SIDE = 3.0         # side walls behind the display body
+FRONT = 2.0        # lower wall behind the display body
+PORT_D = 44.0      # centre of both holes, distance from the open end
+DIN_X = -14.0      # socket position across the back wall
+USB_X = 22.0       # cable hole position across the back wall
 
 S = math.sqrt(0.5)
-HALF = DEV_W / 2 + GAP            # inner half width
-OUT = HALF + WALL                 # outer half width
-Y0 = Z0                           # the angled face runs through the front bottom edge
-TOP_Z = Z0 + (DEV_H + GAP + RIM) * S
+LONG = STRAIGHT + DEV_H          # length of the back wall
 BIG = 500.0
 
-
-def box(x0, x1, y0, y1, z0, z1):
-    return Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0])
-
-
-def to_world(m):
-    """Local frame (x, v up the incline, n out of the screen) to the table frame."""
-    return m.rotate([45, 0, 0]).translate([0, Y0, Z0])
+# Frame: x across, v up the display (0 = lower edge), d = depth behind the
+# open end, built as z = -d.
 
 
-def rounded_outer():
-    """Outer shape of the box with round edges. It runs on below the table,
-    so the bottom edge stays square and the base plate gets the same corners."""
-    r = ROUND
-    pts = np.array([(FRONT_CUT, -20), (DEPTH, -20), (DEPTH, TOP_Z), (TOP_Z, TOP_Z), (FRONT_CUT, FRONT_CUT)], float)
-    n = len(pts)
-    lines = []
-    for i in range(n):
-        a, b = pts[i], pts[(i + 1) % n]
-        d = (b - a) / np.linalg.norm(b - a)
-        inward = np.array([-d[1], d[0]])
-        lines.append((a + inward * r, d))
-    balls = []
-    for i in range(n):
-        (p0, d0), (p1, d1) = lines[i - 1], lines[i]
-        t = np.linalg.solve(np.array([d0, -d1]).T, p1 - p0)[0]
-        y, z = p0 + d0 * t
-        for sx in (-1, 1):
-            balls.append(Manifold.sphere(r, 48).translate([sx * (OUT - r), y, z]))
-    return Manifold.batch_hull(balls)
+def box(x0, x1, v0, v1, d0, d1):
+    return Manifold.cube([x1 - x0, v1 - v0, d1 - d0]).translate([x0, v0, -d1])
 
 
-def opening():
-    """Pocket for the flange plus the maker's cutout for the body and posts."""
-    cut = box(-HALF, HALF, -GAP, DEV_H + GAP, -FLANGE_T, BIG)
+def outer():
+    r = CORNER_R
+    rods = [Manifold.cylinder(LONG + 10, r, r, 48).translate([sx * (DEV_W / 2 - r), v, -LONG - 5])
+            for sx in (-1, 1) for v in (r, DEV_H - r)]
+    return Manifold.batch_hull(rods) ^ box(-BIG, BIG, -BIG, BIG, 0, BIG)
+
+
+def opening(depth):
+    """The maker's cutout for the body and the posts, from the open end to depth."""
     bw, bh, c = BODY_W / 2 + GAP, BODY_H / 2 + GAP, DEV_H / 2
-    cut += box(-bw, bw, c - bh, c + bh, -BIG, 1)
+    cut = box(-bw, bw, c - bh, c + bh, -1, depth)
     for sx in (-1, 1):
         for sv in (-1, 1):
-            post = Manifold.cylinder(60, POST_D / 2 + GAP, POST_D / 2 + GAP, 48, True)
-            cut += post.translate([sx * POST_X / 2, c + sv * POST_V / 2, 0])
-    # only through the face, not through the rear wall behind it
-    return cut ^ box(-BIG, BIG, -BIG, BIG, -FLANGE_T - SEAT - 0.5, BIG)
+            post = Manifold.cylinder(depth + 1, POST_D / 2 + GAP, POST_D / 2 + GAP, 48)
+            cut += post.translate([sx * POST_X / 2, c + sv * POST_V / 2, -depth])
+    return cut
 
 
 def build_case():
-    """The box without its bottom, standing upright."""
-    behind = to_world(box(-BIG, BIG, -BIG, BIG, -BIG, 0))
-    face = to_world(box(-OUT, OUT, -BIG, BIG, -FLANGE_T - SEAT, 0))
-    walls = box(-OUT, -HALF, 0, DEPTH, 0, BIG) + box(HALF, OUT, 0, DEPTH, 0, BIG)
-    walls += box(-OUT, OUT, FRONT_CUT, FRONT_CUT + REAR, 0, BIG)
-    walls += box(-OUT, OUT, DEPTH - REAR, DEPTH, 0, BIG)
-    walls += box(-OUT, OUT, 0, DEPTH, TOP_Z - FLOOR, TOP_Z)
-    case = face + (walls ^ behind)
-    case ^= rounded_outer() ^ box(-BIG, BIG, -BIG, BIG, 0, BIG)
-    case -= to_world(opening())
+    upper = DEV_T - FLANGE_T + 1.5          # depth the body and posts need
+    bw, bh, c = BODY_W / 2 + GAP, BODY_H / 2 + GAP, DEV_H / 2
+    cavity = opening(upper)
+    # below the body the walls get thicker; a 45 degree step joins both shapes
+    step = BACK
+    top = box(-bw, bw, c - bh, c + bh, upper - 0.01, upper)
+    low = box(-(DEV_W / 2 - SIDE), DEV_W / 2 - SIDE, FRONT, DEV_H - BACK, upper + step, upper + step + 0.01)
+    cavity += Manifold.batch_hull([top, low])
+    cavity += box(-(DEV_W / 2 - SIDE), DEV_W / 2 - SIDE, FRONT, DEV_H - BACK, upper + step, BIG)
 
-    # rear holes
-    def bore(d, x, z):
-        return Manifold.cylinder(40, d / 2, d / 2, 64, True).rotate([90, 0, 0]).translate([x, DEPTH, z])
+    # the table plane: depth = STRAIGHT + v
+    def below(offset):
+        return box(-BIG, BIG, -BIG, BIG, 0, BIG).rotate([-45, 0, 0]).translate([0, 0, -STRAIGHT - offset])
 
-    case -= bore(DIN_HOLE, -PORT_X, PORT_Z)
+    shell = outer() - (cavity - below(-FLOOR / S))
+    case = shell - below(0)
+
+    def bore(d, x, depth):
+        return Manifold.cylinder(40, d / 2, d / 2, 64, True).rotate([90, 0, 0]).translate([x, DEV_H, -depth])
+
+    case -= bore(DIN_HOLE, DIN_X, PORT_D)
     for sx in (-1, 1):
-        case -= bore(DIN_SCREW_D, -PORT_X + sx * DIN_SCREW / 2, PORT_Z)
+        case -= bore(DIN_SCREW_D, DIN_X + sx * DIN_SCREW / 2, PORT_D)
     w, h = USB_SLOT
-    case -= bore(h, PORT_X - (w - h) / 2, PORT_Z) + bore(h, PORT_X + (w - h) / 2, PORT_Z)
-    case -= box(PORT_X - (w - h) / 2, PORT_X + (w - h) / 2, DEPTH - 20, DEPTH + 20, PORT_Z - h / 2, PORT_Z + h / 2)
+    case -= bore(h, USB_X - (w - h) / 2, PORT_D) + bore(h, USB_X + (w - h) / 2, PORT_D)
+    case -= box(USB_X - (w - h) / 2, USB_X + (w - h) / 2, DEV_H - 20, DEV_H + 20, PORT_D - h / 2, PORT_D + h / 2)
     return case
 
 
-def build_base():
-    """Bottom plate with a rim that plugs into the box."""
-    f = RIM_FIT
-    plate = box(-OUT, OUT, FRONT_CUT, DEPTH, 0, FLOOR)
-    x1, y0, y1 = HALF - f, FRONT_CUT + REAR + f, DEPTH - REAR - f
-    rim = box(-x1, x1, y0, y1, FLOOR, FLOOR + RIM_H) - box(-x1 + 1.6, x1 - 1.6, y0 + 1.6, y1 - 1.6, 0, BIG)
-    return (plate ^ rounded_outer().translate([0, 0, FLOOR])) + rim
-
-
 def build_fit_test():
-    """A flat frame with the same pocket and cutout. Press the display in to check."""
-    frame = box(-OUT, OUT, -GAP - 3, DEV_H + GAP + 3, -FLANGE_T - SEAT, 0) - opening()
-    return frame.translate([0, 0, FLANGE_T + SEAT])
+    """The first 6 mm of the open end. Set the display on it to check the fit."""
+    return (outer() - opening(BIG)) ^ box(-BIG, BIG, -BIG, BIG, 0, 6)
+
+
+def display_dummy():
+    r = CORNER_R
+    rods = [Manifold.cylinder(FLANGE_T, r, r, 48).translate([sx * (DEV_W / 2 - r), v, 0])
+            for sx in (-1, 1) for v in (r, DEV_H - r)]
+    return Manifold.batch_hull(rods)
+
+
+def upright(m):
+    """From the build frame to standing on the table."""
+    return m.rotate([45, 0, 0])
 
 
 def mesh_of(m):
@@ -208,15 +187,17 @@ def preview(tri, nrm, path, size=900):
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
-    # the USB plug (about 30 mm long) must stay above the floor
-    plug_z = Z0 + (DEV_H - USB_FROM_TOP) * S - DEV_T * S - 30 * S
-    assert plug_z > FLOOR + RIM_H + 8, "raise Z0, the USB cable has no room to bend"
+    # room behind the USB plug (about 30 mm long) down to the bottom
+    v_usb = DEV_H - USB_FROM_TOP
+    room = STRAIGHT + v_usb - FLOOR / S - (DEV_T - FLANGE_T) - 30
+    print(f"room behind a straight USB-C plug: {room:.1f} mm")
     case = build_case()
-    base = build_base()
-    tri, nrm = mesh_of(case + base.translate([0, 0, -FLOOR]))
+    tri, nrm = mesh_of(upright(case))
     preview(tri, nrm, os.path.join(here, "preview.png"))
-    parts = (("slotcar_case.stl", case.rotate([0, 180, 0]).translate([0, 0, TOP_Z])),
-             ("base_plate.stl", base), ("fit_test.stl", build_fit_test()))
+    tri, nrm = mesh_of(upright(case + display_dummy()))
+    preview(tri, nrm, os.path.join(here, "preview_with_display.png"))
+    parts = (("slotcar_case.stl", case.rotate([180, 0, 0])),
+             ("fit_test.stl", build_fit_test().rotate([180, 0, 0])))
     for name, m in parts:
         assert m.status().name == "NoError" and m.num_tri() > 0
         tri, _ = write_stl(m, os.path.join(here, name))
