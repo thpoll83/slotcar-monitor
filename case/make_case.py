@@ -45,11 +45,12 @@ GAP = 0.3          # clearance around the flange and the body
 FLANGE_T = 3.0     # MEASURE: thickness of the front flange; the pocket is this deep
 SEAT = 2.4         # material behind the flange
 RIM = 3.0          # face above the display
-WALL = 3.0         # side walls
+WALL = 5.0         # side walls; wider than ROUND so the pocket keeps a flat rim
 FLOOR = 2.4
 REAR = 2.4
 Z0 = 22.0          # height of the lower display edge above the table
 DEPTH = 100.0      # front to rear wall
+ROUND = 3.0        # radius of the outer edges
 RIM_H = 4.0        # rim of the base plate that plugs into the box
 RIM_FIT = 0.2      # clearance of that rim
 PORT_Z = 24.0      # height of both rear holes
@@ -71,6 +72,28 @@ def box(x0, x1, y0, y1, z0, z1):
 def to_world(m):
     """Local frame (x, v up the incline, n out of the screen) to the table frame."""
     return m.rotate([45, 0, 0]).translate([0, Y0, Z0])
+
+
+def rounded_outer():
+    """Outer shape of the box with round edges. It runs on below the table,
+    so the bottom edge stays square and the base plate gets the same corners."""
+    r = ROUND
+    pts = np.array([(FRONT_CUT, -20), (DEPTH, -20), (DEPTH, TOP_Z), (TOP_Z, TOP_Z), (FRONT_CUT, FRONT_CUT)], float)
+    n = len(pts)
+    lines = []
+    for i in range(n):
+        a, b = pts[i], pts[(i + 1) % n]
+        d = (b - a) / np.linalg.norm(b - a)
+        inward = np.array([-d[1], d[0]])
+        lines.append((a + inward * r, d))
+    balls = []
+    for i in range(n):
+        (p0, d0), (p1, d1) = lines[i - 1], lines[i]
+        t = np.linalg.solve(np.array([d0, -d1]).T, p1 - p0)[0]
+        y, z = p0 + d0 * t
+        for sx in (-1, 1):
+            balls.append(Manifold.sphere(r, 48).translate([sx * (OUT - r), y, z]))
+    return Manifold.batch_hull(balls)
 
 
 def opening():
@@ -95,7 +118,7 @@ def build_case():
     walls += box(-OUT, OUT, DEPTH - REAR, DEPTH, 0, BIG)
     walls += box(-OUT, OUT, 0, DEPTH, TOP_Z - FLOOR, TOP_Z)
     case = face + (walls ^ behind)
-    case ^= box(-OUT, OUT, FRONT_CUT, DEPTH, 0, TOP_Z)
+    case ^= rounded_outer() ^ box(-BIG, BIG, -BIG, BIG, 0, BIG)
     case -= to_world(opening())
 
     # rear holes
@@ -117,7 +140,7 @@ def build_base():
     plate = box(-OUT, OUT, FRONT_CUT, DEPTH, 0, FLOOR)
     x1, y0, y1 = HALF - f, FRONT_CUT + REAR + f, DEPTH - REAR - f
     rim = box(-x1, x1, y0, y1, FLOOR, FLOOR + RIM_H) - box(-x1 + 1.6, x1 - 1.6, y0 + 1.6, y1 - 1.6, 0, BIG)
-    return plate + rim
+    return (plate ^ rounded_outer().translate([0, 0, FLOOR])) + rim
 
 
 def build_fit_test():
