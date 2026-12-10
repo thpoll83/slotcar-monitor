@@ -42,8 +42,8 @@ USB_SLOT = (15.0, 9.0)  # hole for the USB-C plug (plug is about 12 x 6.5)
 
 # ---- housing -----------------------------------------------------------------
 GAP = 0.3          # clearance around the body and the posts
-STRAIGHT = 16.0    # straight length behind the display before the bend
-BEND_R = 10.0      # radius of the bend at the lower display edge
+STRAIGHT = 6.0     # straight length behind the display before the bend
+BEND_R = 14.0      # radius of the bend at the lower display edge
 FLOOR = 2.4        # solid foot
 BACK = 3.0         # back wall behind the display body, carries the socket
 SIDE = 2.0         # side walls at their thinnest
@@ -105,7 +105,6 @@ UPPER = DEV_T - FLANGE_T + 1.5          # depth the body and posts need
 def cavity():
     """Inside of the housing. Below the display body the walls change
     step by step: front and back within BACK mm, the sides over TAPER mm."""
-    assert STRAIGHT >= UPPER, "STRAIGHT is too short for the display body"
     bw, bh, c = BODY_W / 2 + GAP, BODY_H / 2 + GAP, DEV_H / 2
     mid = BEND_R + DEV_H / 2
 
@@ -118,14 +117,14 @@ def cavity():
         k = k * k * (3 - 2 * k)
         hw = bw + (DEV_W / 2 - SIDE - bw) * k
         d = UPPER + s
-        if d <= STRAIGHT:
+        if s == 0 or d <= STRAIGHT:   # the pocket for the body always ends straight
             return place_straight(box(-hw, hw, v0, v1, d - 0.01, d))
         a = 45 - math.degrees((d - STRAIGHT) / mid)
         flat = Manifold.cube([2 * hw, v1 - v0, 0.01]).translate([-hw, BEND_R + v0, 0])
         return flat.rotate([max(a, 0), 0, 0]).translate([0, 0, FLOOR])
 
     total = STRAIGHT - UPPER + mid * math.radians(45)
-    stops = sorted(set(np.linspace(0, total, 40)) | {STRAIGHT - UPPER, min(BACK, total), min(TAPER, total)})
+    stops = sorted(set(np.linspace(0, total, 40)) | {max(STRAIGHT - UPPER, 0), min(BACK, total), min(TAPER, total)})
     slabs = [slab(x) for x in stops]
     parts = [Manifold.batch_hull([a, b]) for a, b in zip(slabs, slabs[1:])]
     return place_straight(opening(UPPER)) + sum(parts[1:], parts[0])
@@ -239,9 +238,16 @@ def preview(tri, nrm, path, size=900):
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     # end of a straight USB-C plug (about 30 mm long), seen from the bend axis
-    v, back = BEND_R + DEV_H - USB_FROM_TOP, DEV_T - FLANGE_T + 30 - STRAIGHT
-    y, z = (v + back) * math.sqrt(0.5), (v - back) * math.sqrt(0.5)
+    def behind(v, depth):
+        back = depth - STRAIGHT
+        return (BEND_R + v + back) * math.sqrt(0.5), (BEND_R + v - back) * math.sqrt(0.5)
+
+    y, z = behind(DEV_H - USB_FROM_TOP, DEV_T - FLANGE_T + 30)
     print(f"USB-C plug end: {z:.1f} mm above the foot, {BEND_R + DEV_H - BACK - math.hypot(y, z):.1f} mm before the back wall")
+    y, z = behind((DEV_H - BODY_H) / 2 - GAP, UPPER)
+    assert z > 1.0, "the display body would hit the foot: raise STRAIGHT or BEND_R"
+    y, z = behind((DEV_H + BODY_H) / 2 + GAP, UPPER)
+    print(f"back wall at the deepest point of the body: {BEND_R + DEV_H - math.hypot(y, z):.2f} mm")
     case = build_case()
     tri, nrm = mesh_of(case)
     preview(tri, nrm, os.path.join(here, "preview.png"))
