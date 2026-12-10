@@ -3,12 +3,12 @@
 
 A sleeve with the outline of the display. The display sits on its open end
 like a lid, its back body inside. The sleeve runs straight for STRAIGHT mm
-and is then cut at 45 degrees. The cut face is the closed bottom, so the
-screen stands at 45 degrees. The long back wall carries the mini-DIN socket
-and the hole for the USB-C cable.
+and then bends through 45 degrees, so it ends in a flat foot of the same
+outline on the table and the screen stands at 45 degrees. The curved back
+wall carries the mini-DIN socket and the hole for the USB-C cable.
 
 Run: python3 case/make_case.py   (needs manifold3d, numpy, pillow)
-Writes slotcar_case.stl (open end down, ready to print), fit_test.stl and
+Writes slotcar_case.stl (standing on its foot, ready to print), fit_test.stl and
 preview.png next to this file.
 """
 import math
@@ -16,7 +16,7 @@ import os
 import struct
 
 import numpy as np
-from manifold3d import Manifold
+from manifold3d import CrossSection, Manifold
 
 # ---- device ------------------------------------------------------------------
 # Width and height come from the maker's specification (module size 94.5 x 62).
@@ -42,32 +42,31 @@ USB_SLOT = (15.0, 9.0)  # hole for the USB-C plug (plug is about 12 x 6.5)
 
 # ---- housing -----------------------------------------------------------------
 GAP = 0.3          # clearance around the body and the posts
-STRAIGHT = 20.0    # straight length at the lower display edge before the cut
-FLOOR = 2.4        # bottom, measured square to the table
+STRAIGHT = 16.0    # straight length behind the display before the bend
+BEND_R = 10.0      # radius of the bend at the lower display edge
+FLOOR = 2.4        # solid foot
 BACK = 3.0         # back wall behind the display body, carries the socket
 SIDE = 3.0         # side walls behind the display body
 FRONT = 2.0        # lower wall behind the display body
-PORT_D = 44.0      # centre of both holes, distance from the open end
+PORT_A = 16.0      # both holes sit at this angle of the bend, from the table
 DIN_X = -14.0      # socket position across the back wall
 USB_X = 22.0       # cable hole position across the back wall
 
-S = math.sqrt(0.5)
-LONG = STRAIGHT + DEV_H          # length of the back wall
 BIG = 500.0
 
-# Frame: x across, v up the display (0 = lower edge), d = depth behind the
-# open end, built as z = -d.
+# Straight part: x across, v up the display (0 = lower edge), d = depth
+# behind the open end, built as z = -d.
 
 
 def box(x0, x1, v0, v1, d0, d1):
     return Manifold.cube([x1 - x0, v1 - v0, d1 - d0]).translate([x0, v0, -d1])
 
 
-def outer():
+def outer(depth=STRAIGHT):
     r = CORNER_R
-    rods = [Manifold.cylinder(LONG + 10, r, r, 48).translate([sx * (DEV_W / 2 - r), v, -LONG - 5])
+    rods = [Manifold.cylinder(depth, r, r, 48).translate([sx * (DEV_W / 2 - r), v, -depth])
             for sx in (-1, 1) for v in (r, DEV_H - r)]
-    return Manifold.batch_hull(rods) ^ box(-BIG, BIG, -BIG, BIG, 0, BIG)
+    return Manifold.batch_hull(rods)
 
 
 def opening(depth):
@@ -81,51 +80,75 @@ def opening(depth):
     return cut
 
 
-def build_case():
+def straight_part():
     upper = DEV_T - FLANGE_T + 1.5          # depth the body and posts need
+    assert STRAIGHT >= upper + BACK, "STRAIGHT is too short for the display body"
     bw, bh, c = BODY_W / 2 + GAP, BODY_H / 2 + GAP, DEV_H / 2
     cavity = opening(upper)
     # below the body the walls get thicker; a 45 degree step joins both shapes
-    step = BACK
     top = box(-bw, bw, c - bh, c + bh, upper - 0.01, upper)
-    low = box(-(DEV_W / 2 - SIDE), DEV_W / 2 - SIDE, FRONT, DEV_H - BACK, upper + step, upper + step + 0.01)
+    low = box(-(DEV_W / 2 - SIDE), DEV_W / 2 - SIDE, FRONT, DEV_H - BACK, upper + BACK, upper + BACK + 0.01)
     cavity += Manifold.batch_hull([top, low])
-    cavity += box(-(DEV_W / 2 - SIDE), DEV_W / 2 - SIDE, FRONT, DEV_H - BACK, upper + step, BIG)
+    cavity += box(-(DEV_W / 2 - SIDE), DEV_W / 2 - SIDE, FRONT, DEV_H - BACK, upper + BACK, STRAIGHT + 0.2)
+    return outer() - cavity
 
-    # the table plane: depth = STRAIGHT + v
-    def below(offset):
-        return box(-BIG, BIG, -BIG, BIG, 0, BIG).rotate([-45, 0, 0]).translate([0, 0, -STRAIGHT - offset])
 
-    shell = outer() - (cavity - below(-FLOOR / S))
-    case = shell - below(0)
+def place_straight(m):
+    """Put the straight part on the upper end of the bend."""
+    return m.translate([0, BEND_R, STRAIGHT]).rotate([45, 0, 0]).translate([0, 0, FLOOR])
 
-    def bore(d, x, depth):
-        return Manifold.cylinder(40, d / 2, d / 2, 64, True).rotate([90, 0, 0]).translate([x, DEV_H, -depth])
 
-    case -= bore(DIN_HOLE, DIN_X, PORT_D)
+def rounded_rect(x0, x1, y0, y1, r):
+    pts = []
+    for cx, cy, a0 in ((x1 - r, y1 - r, 0), (x0 + r, y1 - r, 90), (x0 + r, y0 + r, 180), (x1 - r, y0 + r, 270)):
+        for k in range(13):
+            a = math.radians(a0 + 90 * k / 12)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return CrossSection([pts])
+
+
+# revolve() turns a profile (radius, x) about the z axis; this puts the axis
+# along x and the turn into the y-z plane
+TURN = np.array([[0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0]], float)
+
+
+def bend_part():
+    w = DEV_W / 2
+    shell = Manifold.revolve(rounded_rect(BEND_R, BEND_R + DEV_H, -w, w, CORNER_R), 96, 45)
+    hole = Manifold.revolve(rounded_rect(BEND_R + FRONT, BEND_R + DEV_H - BACK, -w + SIDE, w - SIDE, 1.0), 96, 45)
+    return (shell - hole).transform(TURN).translate([0, 0, FLOOR])
+
+
+def foot():
+    w = DEV_W / 2
+    return Manifold.extrude(rounded_rect(-w, w, BEND_R, BEND_R + DEV_H, CORNER_R), FLOOR)
+
+
+def build_case():
+    case = place_straight(straight_part()) + bend_part() + foot()
+
+    def bore(d, x):
+        c = Manifold.cylinder(30, d / 2, d / 2, 64, True).rotate([90, 0, 0])
+        return c.translate([x, BEND_R + DEV_H, 0]).rotate([PORT_A, 0, 0]).translate([0, 0, FLOOR])
+
+    case -= bore(DIN_HOLE, DIN_X)
     for sx in (-1, 1):
-        case -= bore(DIN_SCREW_D, DIN_X + sx * DIN_SCREW / 2, PORT_D)
+        case -= bore(DIN_SCREW_D, DIN_X + sx * DIN_SCREW / 2)
     w, h = USB_SLOT
-    case -= bore(h, USB_X - (w - h) / 2, PORT_D) + bore(h, USB_X + (w - h) / 2, PORT_D)
-    case -= box(USB_X - (w - h) / 2, USB_X + (w - h) / 2, DEV_H - 20, DEV_H + 20, PORT_D - h / 2, PORT_D + h / 2)
-    return case
+    slot = Manifold.batch_hull([bore(h, USB_X - (w - h) / 2), bore(h, USB_X + (w - h) / 2)])
+    return case - slot
 
 
 def build_fit_test():
     """The first 6 mm of the open end. Set the display on it to check the fit."""
-    return (outer() - opening(BIG)) ^ box(-BIG, BIG, -BIG, BIG, 0, 6)
+    return outer(6) - opening(BIG)
 
 
 def display_dummy():
     r = CORNER_R
     rods = [Manifold.cylinder(FLANGE_T, r, r, 48).translate([sx * (DEV_W / 2 - r), v, 0])
             for sx in (-1, 1) for v in (r, DEV_H - r)]
-    return Manifold.batch_hull(rods)
-
-
-def upright(m):
-    """From the build frame to standing on the table."""
-    return m.rotate([45, 0, 0])
+    return place_straight(Manifold.batch_hull(rods))
 
 
 def mesh_of(m):
@@ -187,17 +210,16 @@ def preview(tri, nrm, path, size=900):
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
-    # room behind the USB plug (about 30 mm long) down to the bottom
-    v_usb = DEV_H - USB_FROM_TOP
-    room = STRAIGHT + v_usb - FLOOR / S - (DEV_T - FLANGE_T) - 30
-    print(f"room behind a straight USB-C plug: {room:.1f} mm")
+    # end of a straight USB-C plug (about 30 mm long), seen from the bend axis
+    v, back = BEND_R + DEV_H - USB_FROM_TOP, DEV_T - FLANGE_T + 30 - STRAIGHT
+    y, z = (v + back) * math.sqrt(0.5), (v - back) * math.sqrt(0.5)
+    print(f"USB-C plug end: {z:.1f} mm above the foot, {BEND_R + DEV_H - BACK - math.hypot(y, z):.1f} mm before the back wall")
     case = build_case()
-    tri, nrm = mesh_of(upright(case))
+    tri, nrm = mesh_of(case)
     preview(tri, nrm, os.path.join(here, "preview.png"))
-    tri, nrm = mesh_of(upright(case + display_dummy()))
+    tri, nrm = mesh_of(case + display_dummy())
     preview(tri, nrm, os.path.join(here, "preview_with_display.png"))
-    parts = (("slotcar_case.stl", case.rotate([180, 0, 0])),
-             ("fit_test.stl", build_fit_test().rotate([180, 0, 0])))
+    parts = (("slotcar_case.stl", case), ("fit_test.stl", build_fit_test().rotate([180, 0, 0])))
     for name, m in parts:
         assert m.status().name == "NoError" and m.num_tri() > 0
         tri, _ = write_stl(m, os.path.join(here, name))
