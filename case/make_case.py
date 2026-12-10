@@ -46,7 +46,9 @@ STRAIGHT = 16.0    # straight length behind the display before the bend
 BEND_R = 10.0      # radius of the bend at the lower display edge
 FLOOR = 2.4        # solid foot
 BACK = 3.0         # back wall behind the display body, carries the socket
-SIDE = 3.0         # side walls behind the display body
+SIDE = 2.0         # side walls at their thinnest
+TAPER = 30.0       # length over which the side walls thin out below the display body
+PAD = (28.0, 16.0)  # flat area for the socket flange, across and along the wall
 FRONT = 2.0        # lower wall behind the display body
 PORT_A = 16.0      # both holes sit at this angle of the bend, from the table
 DIN_X = -14.0      # socket position across the back wall
@@ -80,19 +82,6 @@ def opening(depth):
     return cut
 
 
-def straight_part():
-    upper = DEV_T - FLANGE_T + 1.5          # depth the body and posts need
-    assert STRAIGHT >= upper + BACK, "STRAIGHT is too short for the display body"
-    bw, bh, c = BODY_W / 2 + GAP, BODY_H / 2 + GAP, DEV_H / 2
-    cavity = opening(upper)
-    # below the body the walls get thicker; a 45 degree step joins both shapes
-    top = box(-bw, bw, c - bh, c + bh, upper - 0.01, upper)
-    low = box(-(DEV_W / 2 - SIDE), DEV_W / 2 - SIDE, FRONT, DEV_H - BACK, upper + BACK, upper + BACK + 0.01)
-    cavity += Manifold.batch_hull([top, low])
-    cavity += box(-(DEV_W / 2 - SIDE), DEV_W / 2 - SIDE, FRONT, DEV_H - BACK, upper + BACK, STRAIGHT + 0.2)
-    return outer() - cavity
-
-
 def place_straight(m):
     """Put the straight part on the upper end of the bend."""
     return m.translate([0, BEND_R, STRAIGHT]).rotate([45, 0, 0]).translate([0, 0, FLOOR])
@@ -110,32 +99,71 @@ def rounded_rect(x0, x1, y0, y1, r):
 # revolve() turns a profile (radius, x) about the z axis; this puts the axis
 # along x and the turn into the y-z plane
 TURN = np.array([[0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0]], float)
+UPPER = DEV_T - FLANGE_T + 1.5          # depth the body and posts need
 
 
-def bend_part():
+def cavity():
+    """Inside of the housing. Below the display body the walls change
+    step by step: front and back within BACK mm, the sides over TAPER mm."""
+    assert STRAIGHT >= UPPER, "STRAIGHT is too short for the display body"
+    bw, bh, c = BODY_W / 2 + GAP, BODY_H / 2 + GAP, DEV_H / 2
+    mid = BEND_R + DEV_H / 2
+
+    def slab(s):
+        """Thin slice of the cavity, s mm below the display body."""
+        k = min(s / BACK, 1.0)
+        v0 = (c - bh) + (FRONT - (c - bh)) * k
+        v1 = (c + bh) + (DEV_H - BACK - (c + bh)) * k
+        k = min(s / TAPER, 1.0)
+        k = k * k * (3 - 2 * k)
+        hw = bw + (DEV_W / 2 - SIDE - bw) * k
+        d = UPPER + s
+        if d <= STRAIGHT:
+            return place_straight(box(-hw, hw, v0, v1, d - 0.01, d))
+        a = 45 - math.degrees((d - STRAIGHT) / mid)
+        flat = Manifold.cube([2 * hw, v1 - v0, 0.01]).translate([-hw, BEND_R + v0, 0])
+        return flat.rotate([max(a, 0), 0, 0]).translate([0, 0, FLOOR])
+
+    total = STRAIGHT - UPPER + mid * math.radians(45)
+    stops = sorted(set(np.linspace(0, total, 40)) | {STRAIGHT - UPPER, min(BACK, total), min(TAPER, total)})
+    slabs = [slab(x) for x in stops]
+    parts = [Manifold.batch_hull([a, b]) for a, b in zip(slabs, slabs[1:])]
+    return place_straight(opening(UPPER)) + sum(parts[1:], parts[0])
+
+
+def outer_shape():
     w = DEV_W / 2
-    shell = Manifold.revolve(rounded_rect(BEND_R, BEND_R + DEV_H, -w, w, CORNER_R), 96, 45)
-    hole = Manifold.revolve(rounded_rect(BEND_R + FRONT, BEND_R + DEV_H - BACK, -w + SIDE, w - SIDE, 1.0), 96, 45)
-    return (shell - hole).transform(TURN).translate([0, 0, FLOOR])
-
-
-def foot():
-    w = DEV_W / 2
-    return Manifold.extrude(rounded_rect(-w, w, BEND_R, BEND_R + DEV_H, CORNER_R), FLOOR)
+    profile = rounded_rect(BEND_R, BEND_R + DEV_H, -w, w, CORNER_R)
+    bend = Manifold.revolve(profile, 96, 45).transform(TURN).translate([0, 0, FLOOR])
+    foot = Manifold.extrude(rounded_rect(-w, w, BEND_R, BEND_R + DEV_H, CORNER_R), FLOOR)
+    return place_straight(outer()) + bend + foot
 
 
 def build_case():
-    case = place_straight(straight_part()) + bend_part() + foot()
+    case = outer_shape() - cavity()
+    r_out, r_in = BEND_R + DEV_H, BEND_R + DEV_H - BACK
+
+    def at_port(m):
+        return m.rotate([PORT_A, 0, 0]).translate([0, 0, FLOOR])
+
+    # flat faces for the socket: a pad inside, a shallow cut outside
+    pw, ph = PAD
+    sag = r_out - math.sqrt(r_out ** 2 - (ph / 2) ** 2)
+    flat_out = r_out - sag
+    flat_in = r_in - sag - 0.4
+    case += at_port(Manifold.cube([pw, r_in + 0.5 - flat_in, ph]).translate([DIN_X - pw / 2, flat_in, -ph / 2]))
+    case -= at_port(Manifold.cube([pw, 10, ph]).translate([DIN_X - pw / 2, flat_out, -ph / 2]))
 
     def bore(d, x):
         c = Manifold.cylinder(30, d / 2, d / 2, 64, True).rotate([90, 0, 0])
-        return c.translate([x, BEND_R + DEV_H, 0]).rotate([PORT_A, 0, 0]).translate([0, 0, FLOOR])
+        return at_port(c.translate([x, r_out, 0]))
 
     case -= bore(DIN_HOLE, DIN_X)
     for sx in (-1, 1):
         case -= bore(DIN_SCREW_D, DIN_X + sx * DIN_SCREW / 2)
     w, h = USB_SLOT
     slot = Manifold.batch_hull([bore(h, USB_X - (w - h) / 2), bore(h, USB_X + (w - h) / 2)])
+    print(f"socket wall: {flat_out - flat_in:.2f} mm between two flat faces of {pw:.0f} x {ph:.0f} mm")
     return case - slot
 
 
