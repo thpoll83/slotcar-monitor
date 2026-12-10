@@ -29,9 +29,10 @@ DEV_T = 14.0       # MEASURE: front face to the tips of the corner posts
 BODY_W = 82.94     # width of the back body between the posts
 USB_FROM_TOP = 27.0  # USB-C port, distance from the top edge (only for checks)
 
-# ---- mini-DIN panel socket (MEASURE) ----------------------------------
-DIN_HOLE = 14.0    # round hole for the socket barrel
-DIN_SCREW = 22.0   # distance between the two screw holes
+# ---- mini-DIN panel socket ---------------------------------------------------
+# Seller's data: flange 25 x 14 mm, 18 mm deep, mounting holes 19 mm apart.
+DIN_HOLE = 13.0    # MEASURE: hole for the barrel, must stay under the 14 mm flange
+DIN_SCREW = 19.0   # distance between the two screw holes
 DIN_SCREW_D = 3.2  # M3 clearance
 USB_SLOT = (15.0, 9.0)  # hole for the USB-C plug (plug is about 12 x 6.5)
 
