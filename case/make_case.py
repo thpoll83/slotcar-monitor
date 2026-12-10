@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""Desk case for the JC3248W535 display: 45 degree slide-in, sockets at the back.
+"""Closed desk case for the JC3248W535 display.
+
+A box with one long edge cut at 45 degrees. The display slides into that face
+from its upper end. Sockets sit in the rear wall. The bottom is a separate
+plate, so you can reach the plugs from below.
 
 Run: python3 case/make_case.py   (needs manifold3d, numpy, pillow)
-Writes slotcar_case.stl, fit_test.stl and preview.png next to this file.
+Writes slotcar_case.stl (top face down, ready to print), base_plate.stl,
+fit_test.stl and preview.png next to this file.
 
 Outline from the maker's data, thickness and socket estimated from photos.
 Measure the values marked MEASURE, print fit_test.stl first, then print the case.
@@ -42,11 +47,12 @@ FLOOR = 2.4
 REAR = 2.4
 Z0 = 24.0          # height of the lower screen edge above the table
 DEPTH = 110.0      # front tip to rear wall
-REAR_H = 45.0      # rear wall height
-TOP_CUT = 6.0      # how far the display sticks out at the top, for gripping
+GRIP = 4.0         # how far the display corner stands above the flat top
+RIM_H = 4.0        # rim of the base plate that plugs into the box
+RIM_FIT = 0.2      # clearance of that rim
 PORT_Z = 24.0      # height of both rear holes
 PORT_X = 20.0      # socket at -PORT_X, USB hole at +PORT_X
-FRONT_CUT = 2.0    # blunt the knife edge at the front
+FRONT_CUT = 10.0   # where the vertical front wall starts; it is about this high
 
 S = math.sqrt(0.5)
 HALF = DEV_W / 2 + GAP            # inner half width
@@ -77,31 +83,27 @@ def rails(v0, v1, with_window=True):
     return parts
 
 
+TOP_Z = Z0 + DEV_H * S - GRIP
+
+
 def build_case():
-    top_z = Z0 + (DEV_H - TOP_CUT) * S
-    # sloped parts, built in the display frame
-    local = rails(-BIG, DEV_H)
-    local += box(-OUT, OUT, -GAP - LEDGE, -GAP, BACK_N - STRIP_T, GAP + SKIN)
+    """The box without its bottom, standing upright."""
+    low = -GAP - LEDGE
+    local = rails(-BIG, DEV_H) - box(-BIG, BIG, -BIG, low, BACK_N - STRIP_T - 1, BACK_N + 1)
+    local += box(-OUT, OUT, low, -GAP, BACK_N - STRIP_T, GAP + SKIN)
     sloped = to_world(local)
-    # wall under the lowest edge of the stop, so it does not start in mid-air
-    tip_y = Y0 + (-GAP - LEDGE) * S - (BACK_N - STRIP_T) * S
-    tip_z = Z0 + (-GAP - LEDGE) * S + (BACK_N - STRIP_T) * S
-    foot = box(-OUT, OUT, tip_y - 1.2, tip_y + 1.2, 0, tip_z + 1.2)
 
-    # side walls: everything behind the front face plane
     behind = to_world(box(-BIG, BIG, -BIG, BIG, -BIG, GAP + SKIN))
-    walls = (box(-OUT, -HALF, 0, DEPTH, 0, BIG) + box(HALF, OUT, 0, DEPTH, 0, BIG)) ^ behind
-    # top edge of the walls drops from the display to the rear wall
-    y_top = Y0 + DEV_H * S + DEV_T * S
-    drop = math.degrees(math.atan2(top_z - REAR_H, DEPTH - y_top))
-    cutter = box(-BIG, BIG, 0, BIG, 0, BIG).rotate([-drop, 0, 0]).translate([0, y_top, top_z])
-    walls -= cutter
+    walls = box(-OUT, -HALF, 0, DEPTH, 0, BIG) + box(HALF, OUT, 0, DEPTH, 0, BIG)
+    walls += box(-OUT, OUT, FRONT_CUT, FRONT_CUT + REAR, 0, BIG)
+    walls ^= behind
+    rear = box(-OUT, OUT, DEPTH - REAR, DEPTH, 0, TOP_Z)
+    # flat top, from the back of the display to the rear wall
+    top = box(-OUT, OUT, 0, DEPTH, TOP_Z - FLOOR, TOP_Z)
+    top ^= to_world(box(-BIG, BIG, -BIG, BIG, -BIG, BACK_N))
 
-    floor = box(-OUT, OUT, 0, DEPTH, 0, FLOOR)
-    rear = box(-OUT, OUT, DEPTH - REAR, DEPTH, 0, REAR_H)
-
-    case = sloped + walls + floor + rear + foot
-    case ^= box(-OUT, OUT, FRONT_CUT, DEPTH, 0, top_z)
+    case = sloped + walls + rear + top
+    case ^= box(-OUT, OUT, FRONT_CUT, DEPTH, 0, TOP_Z)
 
     # rear holes
     def bore(d, x, z):
@@ -116,6 +118,15 @@ def build_case():
     return case
 
 
+def build_base():
+    """Bottom plate with a rim that plugs into the box."""
+    f = RIM_FIT
+    plate = box(-OUT, OUT, FRONT_CUT, DEPTH, 0, FLOOR)
+    x1, y0, y1 = HALF - f, FRONT_CUT + REAR + f, DEPTH - REAR - f
+    rim = box(-x1, x1, y0, y1, FLOOR, FLOOR + RIM_H) - box(-x1 + 1.6, x1 - 1.6, y0 + 1.6, y1 - 1.6, 0, BIG)
+    return plate + rim
+
+
 def build_fit_test(height=12.0):
     """A 12 mm slice of the rails. Slide it over the display to check the fit."""
     ring = rails(0, height, with_window=False)
@@ -128,12 +139,17 @@ def build_fit_test(height=12.0):
     return ring.rotate([90, 0, 0])
 
 
-def write_stl(m, path):
+def mesh_of(m):
     mesh = m.to_mesh()
     v = np.asarray(mesh.vert_properties)[:, :3]
     tri = v[np.asarray(mesh.tri_verts)]
     nrm = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-12)
+    return tri, nrm
+
+
+def write_stl(m, path):
+    tri, nrm = mesh_of(m)
     with open(path, "wb") as f:
         f.write(b"slotcar-monitor case".ljust(80, b" "))
         f.write(struct.pack("<I", len(tri)))
@@ -185,17 +201,19 @@ def main():
     assert DEV_W / 2 - STRIP_W >= BODY_W / 2, "back rails hit the body"
     # the USB plug (about 30 mm long) must stay above the floor
     plug_z = Z0 + (DEV_H - USB_FROM_TOP) * S - DEV_T * S - 30 * S
-    assert plug_z > FLOOR + 12, "raise Z0, the USB cable has no room to bend"
+    assert plug_z > FLOOR + RIM_H + 8, "raise Z0, the USB cable has no room to bend"
     case = build_case()
-    fit = build_fit_test()
-    for name, m in (("slotcar_case.stl", case), ("fit_test.stl", fit)):
+    base = build_base()
+    tri, nrm = mesh_of(case + base.translate([0, 0, -FLOOR]))
+    preview(tri, nrm, os.path.join(here, "preview.png"))
+    parts = (("slotcar_case.stl", case.rotate([0, 180, 0]).translate([0, 0, TOP_Z])),
+             ("base_plate.stl", base), ("fit_test.stl", build_fit_test()))
+    for name, m in parts:
         assert m.status().name == "NoError" and m.num_tri() > 0
-        tri, nrm = write_stl(m, os.path.join(here, name))
+        tri, _ = write_stl(m, os.path.join(here, name))
         lo, hi = tri.reshape(-1, 3).min(0), tri.reshape(-1, 3).max(0)
         print(f"{name}: {len(tri)} triangles, {hi[0]-lo[0]:.1f} x {hi[1]-lo[1]:.1f} x {hi[2]-lo[2]:.1f} mm, "
               f"volume {m.volume()/1000:.1f} cm3, parts {len(m.decompose())}")
-        if name == "slotcar_case.stl":
-            preview(tri, nrm, os.path.join(here, "preview.png"))
 
 
 if __name__ == "__main__":
