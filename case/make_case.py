@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Closed desk case for the JC3248W535 display.
 
-A box with one long edge cut at 45 degrees. The display slides into that face
-from its upper end. Sockets sit in the rear wall. The bottom is a separate
-plate, so you can reach the plugs from below.
+A box with one long edge cut at 45 degrees. The display drops into a pocket
+in that face from the front, pushed in square to the screen. Sockets sit in
+the rear wall. The bottom is a separate plate.
 
 Run: python3 case/make_case.py   (needs manifold3d, numpy, pillow)
 Writes slotcar_case.stl (top face down, ready to print), base_plate.stl,
@@ -21,12 +21,16 @@ from manifold3d import Manifold
 
 # ---- device ------------------------------------------------------------------
 # Width and height come from the maker's specification (module size 94.5 x 62).
-# BODY_W and the posts come from the maker's panel cutout drawing: cutout
+# The body and the posts come from the maker's panel cutout drawing: cutout
 # 82.94 x 58.36 mm, four posts of 6.1 mm at 84.3 x 52.3 mm.
 DEV_W = 94.5       # width of the front flange
 DEV_H = 62.0       # height of the front flange
 DEV_T = 14.0       # MEASURE: front face to the tips of the corner posts
-BODY_W = 82.94     # width of the back body between the posts
+BODY_W = 82.94     # cutout for the back body, long side
+BODY_H = 58.36     # cutout for the back body, short side
+POST_D = 6.1       # corner posts
+POST_X = 84.3      # post spacing, long side
+POST_V = 52.3      # post spacing, short side
 USB_FROM_TOP = 27.0  # USB-C port, distance from the top edge (only for checks)
 
 # ---- mini-DIN panel socket ---------------------------------------------------
@@ -37,18 +41,15 @@ DIN_SCREW_D = 3.2  # M3 clearance
 USB_SLOT = (15.0, 9.0)  # hole for the USB-C plug (plug is about 12 x 6.5)
 
 # ---- case -------------------------------------------------------------------
-GAP = 0.35         # clearance around the device in the rails
+GAP = 0.3          # clearance around the flange and the body
+FLANGE_T = 3.0     # MEASURE: thickness of the front flange; the pocket is this deep
+SEAT = 2.4         # material behind the flange
+RIM = 3.0          # face above the display
 WALL = 3.0         # side walls
-SKIN = 2.0         # front lip in front of the screen glass
-LIP = 2.5          # how far the lip covers the flange edge
-STRIP_W = 5.5      # back rail width (must stay outside BODY_W)
-STRIP_T = 3.0
-LEDGE = 3.0        # bottom stop
 FLOOR = 2.4
 REAR = 2.4
-Z0 = 24.0          # height of the lower screen edge above the table
-DEPTH = 110.0      # front tip to rear wall
-GRIP = 4.0         # how far the display corner stands above the flat top
+Z0 = 22.0          # height of the lower display edge above the table
+DEPTH = 100.0      # front to rear wall
 RIM_H = 4.0        # rim of the base plate that plugs into the box
 RIM_FIT = 0.2      # clearance of that rim
 PORT_Z = 24.0      # height of both rear holes
@@ -58,8 +59,8 @@ FRONT_CUT = 10.0   # where the vertical front wall starts; it is about this high
 S = math.sqrt(0.5)
 HALF = DEV_W / 2 + GAP            # inner half width
 OUT = HALF + WALL                 # outer half width
-BACK_N = -(DEV_T + GAP)           # plane the posts rest on
-Y0 = Z0 + (GAP + SKIN) * 2 * S    # so the front face meets the table at y = 0
+Y0 = Z0                           # the angled face runs through the front bottom edge
+TOP_Z = Z0 + (DEV_H + GAP + RIM) * S
 BIG = 500.0
 
 
@@ -72,39 +73,30 @@ def to_world(m):
     return m.rotate([45, 0, 0]).translate([0, Y0, Z0])
 
 
-def rails(v0, v1, with_window=True):
-    """Front lip and back strips in the local frame between v0 and v1."""
-    skin = box(-OUT, OUT, v0, v1, GAP, GAP + SKIN)
-    if with_window:
-        skin -= box(-(DEV_W / 2 - LIP), DEV_W / 2 - LIP, LIP, BIG, -1, 10)
-    parts = skin
+def opening():
+    """Pocket for the flange plus the maker's cutout for the body and posts."""
+    cut = box(-HALF, HALF, -GAP, DEV_H + GAP, -FLANGE_T, BIG)
+    bw, bh, c = BODY_W / 2 + GAP, BODY_H / 2 + GAP, DEV_H / 2
+    cut += box(-bw, bw, c - bh, c + bh, -BIG, 1)
     for sx in (-1, 1):
-        a, b = sorted((sx * (DEV_W / 2 - STRIP_W), sx * OUT))
-        parts += box(a, b, v0, v1, BACK_N - STRIP_T, BACK_N)
-    return parts
-
-
-TOP_Z = Z0 + DEV_H * S - GRIP
+        for sv in (-1, 1):
+            post = Manifold.cylinder(60, POST_D / 2 + GAP, POST_D / 2 + GAP, 48, True)
+            cut += post.translate([sx * POST_X / 2, c + sv * POST_V / 2, 0])
+    # only through the face, not through the rear wall behind it
+    return cut ^ box(-BIG, BIG, -BIG, BIG, -FLANGE_T - SEAT - 0.5, BIG)
 
 
 def build_case():
     """The box without its bottom, standing upright."""
-    low = -GAP - LEDGE
-    local = rails(-BIG, DEV_H) - box(-BIG, BIG, -BIG, low, BACK_N - STRIP_T - 1, BACK_N + 1)
-    local += box(-OUT, OUT, low, -GAP, BACK_N - STRIP_T, GAP + SKIN)
-    sloped = to_world(local)
-
-    behind = to_world(box(-BIG, BIG, -BIG, BIG, -BIG, GAP + SKIN))
+    behind = to_world(box(-BIG, BIG, -BIG, BIG, -BIG, 0))
+    face = to_world(box(-OUT, OUT, -BIG, BIG, -FLANGE_T - SEAT, 0))
     walls = box(-OUT, -HALF, 0, DEPTH, 0, BIG) + box(HALF, OUT, 0, DEPTH, 0, BIG)
     walls += box(-OUT, OUT, FRONT_CUT, FRONT_CUT + REAR, 0, BIG)
-    walls ^= behind
-    rear = box(-OUT, OUT, DEPTH - REAR, DEPTH, 0, TOP_Z)
-    # flat top, from the back of the display to the rear wall
-    top = box(-OUT, OUT, 0, DEPTH, TOP_Z - FLOOR, TOP_Z)
-    top ^= to_world(box(-BIG, BIG, -BIG, BIG, -BIG, BACK_N))
-
-    case = sloped + walls + rear + top
+    walls += box(-OUT, OUT, DEPTH - REAR, DEPTH, 0, BIG)
+    walls += box(-OUT, OUT, 0, DEPTH, TOP_Z - FLOOR, TOP_Z)
+    case = face + (walls ^ behind)
     case ^= box(-OUT, OUT, FRONT_CUT, DEPTH, 0, TOP_Z)
+    case -= to_world(opening())
 
     # rear holes
     def bore(d, x, z):
@@ -128,16 +120,10 @@ def build_base():
     return plate + rim
 
 
-def build_fit_test(height=12.0):
-    """A 12 mm slice of the rails. Slide it over the display to check the fit."""
-    ring = rails(0, height, with_window=False)
-    ring -= box(-(DEV_W / 2 - LIP), DEV_W / 2 - LIP, -1, BIG, -1, 10)
-    for sx in (-1, 1):
-        a, b = sorted((sx * HALF, sx * OUT))
-        ring += box(a, b, 0, height, BACK_N - STRIP_T, GAP + SKIN)
-    # bar across the back, behind the body
-    ring += box(-OUT, OUT, 0, height, BACK_N - STRIP_T - 2.0, BACK_N - STRIP_T)
-    return ring.rotate([90, 0, 0])
+def build_fit_test():
+    """A flat frame with the same pocket and cutout. Press the display in to check."""
+    frame = box(-OUT, OUT, -GAP - 3, DEV_H + GAP + 3, -FLANGE_T - SEAT, 0) - opening()
+    return frame.translate([0, 0, FLANGE_T + SEAT])
 
 
 def mesh_of(m):
@@ -199,7 +185,6 @@ def preview(tri, nrm, path, size=900):
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
-    assert DEV_W / 2 - STRIP_W >= BODY_W / 2, "back rails hit the body"
     # the USB plug (about 30 mm long) must stay above the floor
     plug_z = Z0 + (DEV_H - USB_FROM_TOP) * S - DEV_T * S - 30 * S
     assert plug_z > FLOOR + RIM_H + 8, "raise Z0, the USB cable has no room to bend"
